@@ -10,6 +10,7 @@ Only checks that were actually run, with their limits. A row with no receipt cou
 | 2026-12-09 | Score spec satisfiable | A private reference implementation passed 10/10 score tests; it was deleted afterwards | (run in a scratch folder, not kept) | Says the tests are consistent, not that they're the right tests. |
 | 2026-12-10 | **Kill test: deployed Worker** (taste-venn-api on workers.dev) fetching 3 public feeds | **PASS: 3/3 returned 200** (61, 100 and 51 items) | curl through the deployed `/api/rss/<user>` route | One moment in time; Letterboxd could start blocking later. Re-run before launch, and watch for `X-Upstream-Status` 403s in the logs. |
 | 2026-12-10 | Letterboxd API eligibility | Their API page says they are **not** currently granting access for data-analysis, visualisation, recommendation, LLM or personal projects, or for anything that recreates paid-tier features. It points developers to RSS and the export instead. | letterboxd.com/api-beta, read 10 Dec 2026 | The policy can change. Don't apply now. |
+| 2026-12-10 | Renamed Worker `splitscreen-api` deployed; the old `taste-venn-api` deleted | **200** on one public feed through the new Worker | curl `/api/rss/<user>` | Same limits as the kill-test row. |
 
 ## Still open (Phase 0)
 - `profile.csv` in a real export: does it hold the top four? Needs Jasper's own export.
