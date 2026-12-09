@@ -1,0 +1,4 @@
+- [ ] CI is green
+- [ ] Tried it (what did you check?)
+- [ ] Any new claim on the site has a row in RECEIPTS.md
+- [ ] CHANGELOG.md updated under Unreleased

@@ -1,0 +1,6 @@
+# The API Worker. Today: /api/rss/<username>, a polite relay of a user's public Letterboxd RSS feed.
+# Later: TMDB enrichment, share cards, the opt-in pool (D1). Secrets (TMDB, OpenRouter) go in .dev.vars locally
+# and `wrangler secret put` in production, never in this file.
+name = "splitscreen-api"
+main = "worker/index.ts"
+compatibility_date = "2024-12-01"

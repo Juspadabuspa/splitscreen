@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:letterboxd="https://letterboxd.com" xmlns:tmdb="https://themoviedb.org"><channel><title>Letterboxd - Demo Viewer</title><link>https://letterboxd.com/demo_viewer/</link><description>A made-up feed.</description>
+<item> <title>Dune: Part Two, 2024 - ★★★★</title> <link>https://letterboxd.com/demo_viewer/film/dune-part-two/</link>
+<guid isPermaLink="false">letterboxd-watch-9000</guid> <pubDate>Sat, 6 Dec 2026 10:00:00 +0200</pubDate>
+<letterboxd:watchedDate>2026-11-22</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>Dune: Part Two</letterboxd:filmTitle>
+<letterboxd:filmYear>2024</letterboxd:filmYear> <letterboxd:memberRating>4.0</letterboxd:memberRating> <letterboxd:memberLike>No</letterboxd:memberLike>
+<description><![CDATA[ <p><img src="https://example.invalid/poster.jpg"/></p> <p>Watched on 2026-11-22.</p> ]]></description> <dc:creator>Demo Viewer</dc:creator> </item>
+<item> <title>Anora, 2024 - ★★★½</title> <link>https://letterboxd.com/demo_viewer/film/anora/</link>
+<guid isPermaLink="false">letterboxd-watch-9001</guid> <pubDate>Sat, 6 Dec 2026 10:00:00 +0200</pubDate>
+<letterboxd:watchedDate>2026-11-29</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>Anora</letterboxd:filmTitle>
+<letterboxd:filmYear>2024</letterboxd:filmYear> <letterboxd:memberRating>3.5</letterboxd:memberRating> <letterboxd:memberLike>No</letterboxd:memberLike>
+<description><![CDATA[ <p><img src="https://example.invalid/poster.jpg"/></p> <p>Watched on 2026-11-29.</p> ]]></description> <dc:creator>Demo Viewer</dc:creator> </item>
+<item> <title>Perfect Days, 2023 - ★★★★½</title> <link>https://letterboxd.com/demo_viewer/film/perfect-days/</link>
+<guid isPermaLink="false">letterboxd-review-9002</guid> <pubDate>Sat, 6 Dec 2026 10:00:00 +0200</pubDate>
+<letterboxd:watchedDate>2026-12-03</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>Perfect Days</letterboxd:filmTitle>
+<letterboxd:filmYear>2023</letterboxd:filmYear> <letterboxd:memberRating>4.5</letterboxd:memberRating> <letterboxd:memberLike>No</letterboxd:memberLike>
+<description><![CDATA[ <p><img src="https://example.invalid/poster.jpg"/></p> <p>A film about a man who cleans toilets and looks at trees, and I've never felt calmer leaving a cinema.</p> ]]></description> <dc:creator>Demo Viewer</dc:creator> </item>
+<item> <title>Whiplash, 2014 - ★★★★</title> <link>https://letterboxd.com/demo_viewer/film/whiplash/</link>
+<guid isPermaLink="false">letterboxd-watch-9003</guid> <pubDate>Sat, 6 Dec 2026 10:00:00 +0200</pubDate>
+<letterboxd:watchedDate>2025-04-12</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>Whiplash</letterboxd:filmTitle>
+<letterboxd:filmYear>2014</letterboxd:filmYear> <letterboxd:memberRating>4.0</letterboxd:memberRating> <letterboxd:memberLike>No</letterboxd:memberLike>
+<description><![CDATA[ <p><img src="https://example.invalid/poster.jpg"/></p> <p>Watched on 2025-04-12.</p> ]]></description> <dc:creator>Demo Viewer</dc:creator> </item>
+<item> <title>La La Land, 2016 - ★★★½</title> <link>https://letterboxd.com/demo_viewer/film/la-la-land/</link>
+<guid isPermaLink="false">letterboxd-watch-9004</guid> <pubDate>Sat, 6 Dec 2026 10:00:00 +0200</pubDate>
+<letterboxd:watchedDate>2025-06-01</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>La La Land</letterboxd:filmTitle>
+<letterboxd:filmYear>2016</letterboxd:filmYear> <letterboxd:memberRating>3.5</letterboxd:memberRating> <letterboxd:memberLike>No</letterboxd:memberLike>
+<description><![CDATA[ <p><img src="https://example.invalid/poster.jpg"/></p> <p>Watched on 2025-06-01.</p> ]]></description> <dc:creator>Demo Viewer</dc:creator> </item>
+<item> <title>Everything Everywhere All at Once, 2022 - ★★★★½</title> <link>https://letterboxd.com/demo_viewer/film/everything-everywhere-all-at-once/</link>
+<guid isPermaLink="false">letterboxd-watch-9005</guid> <pubDate>Sat, 6 Dec 2026 10:00:00 +0200</pubDate>
+<letterboxd:watchedDate>2025-07-19</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>Everything Everywhere All at Once</letterboxd:filmTitle>
+<letterboxd:filmYear>2022</letterboxd:filmYear> <letterboxd:memberRating>4.5</letterboxd:memberRating> <letterboxd:memberLike>No</letterboxd:memberLike>
+<description><![CDATA[ <p><img src="https://example.invalid/poster.jpg"/></p> <p>Watched on 2025-07-19.</p> ]]></description> <dc:creator>Demo Viewer</dc:creator> </item>
+<item> <title>Comfort films</title> <link>https://letterboxd.com/demo_viewer/list/comfort/</link>
+<guid isPermaLink="false">letterboxd-list-1</guid> <pubDate>Sat, 6 Dec 2026 10:00:00 +0200</pubDate> <description><![CDATA[ <ol><li>Paddington 2</li></ol> ]]></description> </item>
+<item> <title>Adolescence, 2025</title> <link>https://letterboxd.com/demo_viewer/film/adolescence/</link>
+<guid isPermaLink="false">letterboxd-watch-1</guid> <letterboxd:filmTitle>Adolescence</letterboxd:filmTitle> <letterboxd:filmYear>2025</letterboxd:filmYear> <tmdb:tvId>249042</tmdb:tvId> </item>
+</channel></rss>
