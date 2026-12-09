@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Splitscreen: whose film taste overlaps with yours</title>
+  <meta name="description" content="Type your Letterboxd username and your friends'. See how your film taste overlaps: loved together, hated together, and your biggest fight." />
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Splitscreen</h1>
+      <p class="tag">Your film taste, overlapped with your friends'.</p>
+    </header>
+
+    <form id="form" autocomplete="off">
+      <label>Your Letterboxd username
+        <input id="me" name="me" placeholder="e.g. jasper" required pattern="[A-Za-z0-9_]{2,40}" />
+      </label>
+      <label>Friends to compare (up to 8)
+        <textarea id="friends" name="friends" rows="3" placeholder="Usernames, separated by spaces, commas or new lines"></textarea>
+      </label>
+      <p class="hint">Splitscreen reads each person's public diary feed (their last ~50 films). It can't see your followers list: Letterboxd doesn't publish one for apps to read, so type or paste the names yourself.</p>
+      <button type="submit">Split the screen</button>
+    </form>
+
+    <section id="status" aria-live="polite"></section>
+    <section id="guess" hidden></section>
+    <section id="results" hidden></section>
+  </main>
+  <footer>
+    Not affiliated with Letterboxd. Reads public RSS feeds only, stores nothing.
+    <a href="https://github.com/Juspadabuspa/splitscreen">Source</a>
+  </footer>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
