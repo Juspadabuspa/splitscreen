@@ -1,6 +1,7 @@
 // The page: your username + friends' usernames → one Venn per friend, ranked, plus the best-matched pair in the group.
 import { parseRSS, validUsername, type DiaryEntry } from "./lib/letterboxd";
 import { compatibility, type Compatibility, type Rated } from "./lib/score";
+import { shareCard } from "./card";
 
 const API = (import.meta.env.VITE_API as string | undefined) ?? "https://splitscreen-api.tvlab-posters.workers.dev";
 const MAX_FRIENDS = 8;
@@ -71,6 +72,7 @@ function card(me: Person, m: Match, rank: number): string {
     ${venn(me, m)}
     <p class="meta">${m.seenBoth} films in both diaries · ${c.overlap} rated by both · ${conf}</p>
     <ul>${rows.join("")}</ul>
+    ${c.score == null ? "" : `<button type="button" class="save" data-i="${rank - 1}">Save share image</button>`}
   </article>`;
 }
 
@@ -117,6 +119,18 @@ function render(me: Person, matches: Match[], failed: Person[], guess: string | 
     await navigator.clipboard.writeText(location.href);
     $("share").textContent = "Copied";
   };
+  out.querySelectorAll<HTMLButtonElement>("button.save").forEach(btn => {
+    btn.onclick = async () => {
+      const m = ranked[Number(btn.dataset.i)]!;
+      const res = await shareCard({
+        me: me.name, them: m.friend.name, c: m.c, seenBoth: m.seenBoth,
+        seenMe: seen(me).size, seenThem: seen(m.friend).size,
+        title: k => titles.get(k) ?? k,
+        guess: m === top && guess && guess !== top.friend.name ? guess : null,
+      });
+      btn.textContent = res === "shared" ? "Shared" : "Saved. Post it with \"QT with yours\"";
+    };
+  });
 }
 
 function askGuess(names: string[]): Promise<string | null> {
