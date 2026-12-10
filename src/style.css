@@ -1,0 +1,50 @@
+:root {
+  --bg: #0b1512; --panel: #12211c; --line: #1f3a31; --ink: #e8efe9; --dim: #8fa89c;
+  --a: #2f9e77; --b: #d9a441; --accent: #3ccf95;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 760px; margin: 0 auto; padding: 32px 20px 16px; }
+header h1 { margin: 0; font-size: 2.4rem; letter-spacing: -0.02em; }
+.tag { margin: 4px 0 24px; color: var(--dim); }
+form { display: grid; gap: 14px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+label { display: grid; gap: 6px; font-weight: 600; font-size: 0.95rem; }
+input, textarea { font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+input:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.hint { margin: 0; color: var(--dim); font-size: 0.85rem; }
+button { font: inherit; font-weight: 600; cursor: pointer; border: 0; border-radius: 8px; padding: 10px 16px; background: var(--accent); color: #04130d; }
+button:hover { filter: brightness(1.1); }
+#status { min-height: 1.5em; margin: 16px 0; color: var(--dim); }
+#guess { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+#guess h2 { margin: 0 0 12px; font-size: 1.2rem; }
+.choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.choices button { background: var(--line); color: var(--ink); }
+.choices .skip { background: transparent; color: var(--dim); }
+.reveal { font-size: 1.25rem; margin: 0 0 16px; }
+#results { display: grid; gap: 16px; }
+.card { position: relative; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 18px; }
+.card h3 { margin: 0 0 8px; font-size: 1.1rem; }
+.card h3 a { color: var(--b); text-decoration: none; }
+.rank { color: var(--dim); font-weight: 500; margin-right: 4px; }
+.x { color: var(--dim); }
+.venn { width: 260px; max-width: 60%; display: block; }
+.venn .ca { fill: var(--a); fill-opacity: 0.45; stroke: var(--a); }
+.venn .cb { fill: var(--b); fill-opacity: 0.35; stroke: var(--b); }
+.venn text { fill: var(--ink); text-anchor: middle; font-size: 13px; }
+.venn .mid { font-weight: 700; font-size: 16px; }
+.venn .side { fill: var(--dim); }
+.score { position: absolute; right: 22px; top: 56px; font-size: 3.4rem; font-weight: 800; letter-spacing: -0.03em; }
+.score small { font-size: 1.4rem; color: var(--dim); }
+.score[data-conf="low"], .score[data-conf="none"] { opacity: 0.55; }
+.meta { margin: 6px 0; color: var(--dim); font-size: 0.85rem; }
+.card ul { margin: 8px 0 0; padding-left: 18px; }
+.card li { margin: 4px 0; }
+.group .n { color: var(--dim); font-size: 0.85rem; }
+.warn { color: var(--b); }
+.fine { color: var(--dim); font-size: 0.85rem; }
+.fine button { margin-left: 8px; padding: 4px 10px; font-size: 0.85rem; }
+footer { max-width: 760px; margin: 0 auto; padding: 16px 20px 40px; color: var(--dim); font-size: 0.8rem; }
+footer a { color: var(--dim); }
+@media (max-width: 520px) { .score { position: static; font-size: 2.6rem; } }
+.card .save { margin-top: 12px; }

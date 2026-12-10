@@ -4,3 +4,7 @@
 name = "splitscreen-api"
 main = "worker/index.ts"
 compatibility_date = "2024-12-01"
+
+# The page (vite build → dist) is served as static assets; anything that isn't a file falls through to the Worker (/api/…).
+[assets]
+directory = "./dist"
