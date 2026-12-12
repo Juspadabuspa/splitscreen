@@ -11,7 +11,7 @@ Live at https://splitscreen-api.tvlab-posters.workers.dev. See RECEIPTS.md for w
 - **Its preview** in X, WhatsApp and Discord asks "How alike is your film taste to <you>'s?".
 - **Where a visitor's name goes:** into that browser, and into the request for their public diary, of which a copy is kept for at most 30 minutes, like everybody's. It doesn't end up in the address of your link, and you don't see who opened it or what came out. Cloudflare's log of requests is switched off in `wrangler.toml`, because it would keep those names for days.
 - **When it can't remember:** every browser remembers for itself, and so does the browser inside an app. Safari can forget after a week without a visit. A browser that keeps nothing for sites asks every time, and the page says so.
-- **When a link can't work** (no such person, private, no films yet), the page says why and shows the ordinary form. Anybody can make a link like this for any public diary.
+- **When a link can't work** (no public diary under that name, or no films in it yet), the page says why and shows the ordinary form. When Letterboxd refuses for a moment, you can press the button again. Anybody can make a link like this for any public diary.
 
 ## Sharing a match
 Every match has its own link, `/match/<you>/<friend>`. Its preview in X, WhatsApp and Discord has both names, the score and one film you both loved or fought over. `/match/<you>/<friend>/<friend>…` opens a whole group, and its preview is about the first friend. Apps keep what they read (X for about a week), so an old post keeps its old score.

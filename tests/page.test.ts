@@ -194,7 +194,7 @@ describe("somebody's own link, /with/<name>", () => {
     expect(seen("next")).toContain("Your own link");
   });
 
-  test("no such person, private or empty: says so before asking anything, and the ordinary form takes over", async () => {
+  test("no public diary under that name, or an empty one: says so before asking anything, and the ordinary form takes over", async () => {
     feeds.demo_empty = diary();
     for (const [name, why] of [["nobody_here", "no public diary under that name"], ["demo_empty", "no films in that diary yet"]]) {
       await open(`/with/${name}`);
