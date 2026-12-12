@@ -1,6 +1,6 @@
-# The Worker: /api/rss/<username>, a polite relay of a user's public Letterboxd RSS feed, and /match/<person>/<friend>,
-# the link preview for X, WhatsApp and Discord. Later: TMDB enrichment, the opt-in pool (D1). Secrets (TMDB, OpenRouter) go in .dev.vars locally
-# and `wrangler secret put` in production, never in this file.
+# The Worker: /api/rss/<username>, a polite relay of a user's public Letterboxd RSS feed, and the link previews for X,
+# WhatsApp and Discord: /match/<person>/<friend> and /with/<person>. Later: TMDB enrichment, the opt-in pool (D1).
+# Secrets (TMDB, OpenRouter) go in .dev.vars locally and `wrangler secret put` in production, never in this file.
 name = "splitscreen-api"
 main = "worker/index.ts"
 compatibility_date = "2024-12-01"
@@ -20,3 +20,9 @@ not_found_handling = "single-page-application"
 name = "VISITORS"
 namespace_id = "8823001"
 simple = { limit = 60, period = 60 }
+
+# Cloudflare logs every request of a new Worker and keeps that for days, unless it's told not to. The addresses here hold
+# people's usernames (/api/rss/<name>, /with/<name>), and the page promises they aren't kept. The dashboard still counts
+# requests and errors. To look into a problem, `npx wrangler tail` shows requests as they come in, and keeps nothing.
+[observability]
+enabled = false

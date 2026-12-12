@@ -139,6 +139,55 @@ const meta = (html: string, name: string) => {
   return found[0]!;
 };
 
+// The page promises that your name is remembered "in this browser, nowhere else". Cloudflare logs every request, address and
+// all, unless it's told not to, and addresses hold names.
+test("no log of who looked at whom", () => {
+  const settings = readFileSync(new URL("../wrangler.toml", import.meta.url), "utf8").replace(/#.*/g, "");
+  expect(settings.match(/\[observability[^[]*/g)).toEqual([expect.stringMatching(/^\[observability\]\s+enabled = false\s*$/)]);
+});
+
+describe("/with/<person>, as X, WhatsApp and Discord see it", () => {
+  test("invites, with the owner's name and the ready-made picture, and reads only their diary", async () => {
+    answers = { "/demo_ana/rss/": diary(...films) };
+    const res = await get("/with/demo_ana"), html = await res.text();
+    expect(res.status).toBe(200);
+    expect(res.headers.get("X-Robots-Tag")).toBe("noindex");
+    expect(html).toContain("<title>How alike is your film taste to demo_ana&#39;s?</title>");
+    for (const name of ["og:title", "twitter:title"]) expect(meta(html, name)).toBe("How alike is your film taste to demo_ana's?");
+    expect(meta(html, "og:description")).toContain("Type your Letterboxd username");
+    expect(meta(html, "og:url")).toBe("https://example.test/with/demo_ana");
+    expect(meta(html, "og:image")).toBe("https://example.test/score/invite.png");
+    expect(meta(html, "og:image:height")).toBe("630");
+    expect(asked).toEqual(["https://letterboxd.com/demo_ana/rss/"]);
+    const body = (page: string) => page.slice(page.indexOf("</head>"));
+    expect(body(html)).toBe(body(PAGE));
+  });
+
+  test("a sloppy link means the same person here as on the page", async () => {
+    answers = { "/demo_ana/rss/": diary(...films) };
+    expect(meta(await (await get("/With/@demo_ana/")).text(), "og:url")).toBe("https://example.test/with/demo_ana");
+  });
+
+  test("a name is only shown when there is a diary under it; everything else gives the standard preview", async () => {
+    answers = { "/demo_ana/rss/": diary(...films), "/demo_empty/rss/": diary(), "/demo_private/rss/": () => new Response("", { status: 403 }), "/demo_odd/rss/": () => new Response("<!doctype html>") };
+    for (const path of ["/with/you_have_won_a_prize", "/with/demo_empty", "/with/demo_private", "/with/demo_odd", "/with/jo-hn", "/with/%3Cb%3E", "/with/%zz", "/with/demo_ana/you_have_won", "/with", "/with/"]) {
+      const res = await get(path);
+      expect([res.status, res.headers.get("Cache-Control")], path).toEqual([200, "no-store"]);
+      expect(await res.text(), path).toBe(PAGE);
+    }
+    expect((await get("/without/demo_ana")).status).toBe(404);
+  });
+
+  test("counts towards the same limit as everything else", async () => {
+    allowed = 2;
+    answers = Object.fromEntries(["a1", "a2", "a3"].map(u => [`/${u}/rss/`, diary(...films)]));
+    for (const u of ["a1", "a2", "a3"]) await get(`/with/${u}`);
+    expect(asked).toHaveLength(2);
+    expect(await (await get("/with/a3")).text()).toBe(PAGE);
+    expect((await get("/with/a1", "POST")).status).toBe(405);
+  });
+});
+
 describe("/match/<person>/<friend>, as X, WhatsApp and Discord see it", () => {
   test("names, score, one film and that score's picture", async () => {
     answers = { "/demo_ana/rss/": diary(...films), "/demo_ben/rss/": diary(...films) };

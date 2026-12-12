@@ -1,7 +1,8 @@
 // The Worker. Everything that isn't a file, and isn't a browser opening a page, ends up here:
 //   GET /api/rss/<username>       that user's public Letterboxd RSS feed, for the page on this same address. Other sites can't
 //                                 call it from a browser (no CORS header): it is a helper for this page, not a feed service.
-//   GET /match/<person>/<friend>  what X, WhatsApp and Discord are told about a shared link
+//   GET /match/<person>/<friend>  what X, WhatsApp and Discord are told about a shared link to a result,
+//   GET /with/<person>            and about somebody's own link
 import { readFeed, type Env } from "./feed";
 import { preview } from "./preview";
 
@@ -12,7 +13,7 @@ const SAFE = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "
 
 export default {
   async fetch(req, env, ctx): Promise<Response> {
-    const { pathname } = new URL(req.url), m = pathname.match(USER), shared = /^\/match(\/|$)/i.test(pathname);
+    const { pathname } = new URL(req.url), m = pathname.match(USER), shared = /^\/(match|with)(\/|$)/i.test(pathname);
     if (!m && !shared) return new Response("Not found", { status: 404, headers: SAFE });
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("Only GET", { status: 405, headers: { ...SAFE, Allow: "GET, HEAD" } });
     if (!m) return preview(req, env, ctx);

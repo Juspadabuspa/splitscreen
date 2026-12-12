@@ -1,5 +1,6 @@
 // The whole site on your own PC, with made-up people instead of Letterboxd: npm run demo, then open
-//   http://127.0.0.1:8823/match/demo_ana/demo_ben/demo_cleo/demo_dee
+//   http://127.0.0.1:8823/match/demo_ana/demo_ben/demo_cleo/demo_dee   or somebody's own link:
+//   http://127.0.0.1:8823/with/demo_ana
 // Nothing here asks Letterboxd for anything. Every person, rating and review below is invented.
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";

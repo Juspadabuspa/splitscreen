@@ -1,13 +1,22 @@
 # Splitscreen
 
-Two film lovers, side by side. Type your Letterboxd username and your friends' to see how alike you really are: films you both loved, films you both hated, your biggest fight. *Not affiliated with Letterboxd.*
+Two film lovers, side by side. Type your Letterboxd username and your friends', or share your own link, and see how alike you really are: films you both loved, films you both hated, your biggest fight. *Not affiliated with Letterboxd.*
 
 Live at https://splitscreen-api.tvlab-posters.workers.dev. See RECEIPTS.md for what's been checked.
+
+## Your own link
+`/with/<you>` is yours to share: whoever opens it sees how alike the two of you are, and then gets their own link to pass on. There are no accounts and there's no database.
+
+- **The first time**, a visitor types one thing: their own username. Their browser remembers it once their diary has been read, so a typo doesn't stick. **After that**, opening anybody's link goes straight to the result. "Not you? Change" forgets the name.
+- **Its preview** in X, WhatsApp and Discord asks "How alike is your film taste to <you>'s?".
+- **Where a visitor's name goes:** into that browser, and into the request for their public diary, of which a copy is kept for at most 30 minutes, like everybody's. It doesn't end up in the address of your link, and you don't see who opened it or what came out. Cloudflare's log of requests is switched off in `wrangler.toml`, because it would keep those names for days.
+- **When it can't remember:** every browser remembers for itself, and so does the browser inside an app. Safari can forget after a week without a visit. A browser that keeps nothing for sites asks every time, and the page says so.
+- **When a link can't work** (no such person, private, no films yet), the page says why and shows the ordinary form. Anybody can make a link like this for any public diary.
 
 ## Sharing a match
 Every match has its own link, `/match/<you>/<friend>`. Its preview in X, WhatsApp and Discord has both names, the score and one film you both loved or fought over. `/match/<you>/<friend>/<friend>…` opens a whole group, and its preview is about the first friend. Apps keep what they read (X for about a week), so an old post keeps its old score.
 
-- **The picture** is one of 102 ready-made ones in `public/score/`, one per score, so it costs nothing to serve and nobody can put their own words on it. Names and films are only in the text, and come from public diaries, never from the link alone.
+- **The picture** is one of 103 ready-made ones in `public/score/`: one per score, one for no score yet, and one that asks, for your own link. So it costs nothing to serve, and nobody can put their own words on it. Names and films are only in the text, and come from public diaries, never from the link alone.
 - **If a diary can't be read** (no such person, private, empty, Letterboxd down) the link shows the site's standard preview.
 - **Limit:** each visitor can ask for 60 new diaries a minute, link previews included. A diary read in the last 30 minutes doesn't count. Each Cloudflare location counts, and keeps diaries, for itself.
 - **Cloudflare's free plan** allows 100,000 Worker requests a day. Opening a page or a picture doesn't use one; each diary read and each preview does. So that's about 20,000 comparisons of five people a day. A crowd can use that up, and so can one busy script. The page then still opens, but says it's full for today; the count starts again at midnight UTC. Code in the Worker can't prevent that, Cloudflare's paid plan can.
@@ -45,8 +54,9 @@ npm run dev       # the page with live reload, using the Worker from the line ab
 - `src/lib/letterboxd.ts`: RSS, CSV and zip parsing (ported from ReelRecall)
 - `src/lib/score.ts`: the compatibility score (spec in `tests/score.test.ts`, how often it's wrong in `tests/score.trust.test.ts`)
 - `src/lib/match.ts`: two diaries side by side, for the page, the share image and the link preview
-- `src/lib/link.ts`: a match's address, who is in it, and the words its preview shows
-- `src/view.ts`: the page's text and circles; `src/main.ts`: the form, the network and the clipboard; `src/card.ts`: the share image
+- `src/lib/link.ts`: the addresses of a match and of your own link, who is in them, and the words their previews show
+- `src/lib/you.ts`: who is looking, remembered in this browser
+- `src/view.ts`: the page's text and circles; `src/main.ts`: the form, the network and the clipboard (what a visitor goes through is in `tests/page.test.ts`); `src/card.ts`: the share image
 - `worker/index.ts`, `worker/feed.ts`, `worker/preview.ts`: the Worker that reads the feeds and fills in link previews
 - `tools/score-pictures.py`: draws `public/score/` (needs Python with Pillow, and the Inter font)
 - `tools/demo.mjs`: made-up people for trying the site locally

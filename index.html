@@ -9,7 +9,7 @@
   <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
 
   <!-- What X, WhatsApp and Discord show for a link. They need full addresses, so change these if the site moves.
-       For a link to a result, worker/preview.ts fills in that match's names, score, film and picture. -->
+       For a link to a result or to a person, worker/preview.ts fills in the names, words and picture. -->
   <meta property="og:site_name" content="Splitscreen" />
   <meta property="og:type" content="website" />
   <meta property="og:url" content="https://splitscreen-api.tvlab-posters.workers.dev/" />
@@ -27,24 +27,38 @@
 <body>
   <main>
     <header>
-      <h1>Splitscreen</h1>
+      <h1><a href="/">Splitscreen</a></h1>
       <p class="tag">Your film taste, overlapped with your friends'.</p>
     </header>
 
-    <form id="form" autocomplete="off">
+    <p id="notice" class="warn" role="alert"></p>
+    <p id="who" hidden>You're <b id="you"></b>. <button type="button" id="change">Not you? Change</button></p>
+
+    <!-- Hidden until main.ts knows which questions this address needs. Somebody's own link only needs the first one. -->
+    <form id="form" autocomplete="off" hidden>
+      <h2 id="ask" hidden></h2>
       <label>Your Letterboxd username
-        <input id="me" name="me" placeholder="e.g. your_username" required autocapitalize="none" autocorrect="off" spellcheck="false" />
+        <input id="me" name="me" placeholder="e.g. your_username" required autocapitalize="none" autocorrect="off" spellcheck="false" aria-describedby="ask" />
       </label>
-      <label>Friends to compare (up to 8)
-        <textarea id="friends" name="friends" rows="3" placeholder="Usernames or profile links, separated by spaces, commas or new lines" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea>
-      </label>
-      <p class="hint">Splitscreen reads each person's public diary feed (their last ~50 films). It can't see your followers list: Letterboxd doesn't publish one for apps to read, so type or paste the names yourself.</p>
+      <p class="hint">Splitscreen reads each person's public diary feed (their last ~50 films). Only you see the result. <span id="kept">Your name is remembered in this browser, nowhere else.</span></p>
+      <div id="others">
+        <label>Friends to compare (up to 8)
+          <textarea id="friends" name="friends" rows="3" placeholder="Usernames or profile links, separated by spaces, commas or new lines" autocapitalize="none" autocorrect="off" spellcheck="false"></textarea>
+        </label>
+        <p class="hint">Splitscreen can't see your followers list: Letterboxd doesn't publish one for apps to read, so type or paste the names yourself.</p>
+      </div>
       <button type="submit">Split the screen</button>
+      <div id="alone">
+        <button type="submit" id="own">Get my own link</button>
+        <p class="hint">Send it to friends. They only type their own name.</p>
+      </div>
     </form>
 
     <p id="status" role="status"></p>
     <section id="guess" tabindex="-1" aria-label="Guess first" hidden></section>
     <section id="results" tabindex="-1" aria-label="Results" hidden></section>
+    <section id="next" tabindex="-1" aria-label="What to do next" hidden></section>
+    <p id="fine" class="fine" hidden>50% is roughly what we'd expect from two strangers. Scores use each person's last ~50 diary entries, allow for how harshly each of you rates, and stay close to 50% when you share few films, because a handful can mislead.</p>
     <noscript><p class="warn">Splitscreen compares the diaries in your browser, so it needs JavaScript switched on.</p></noscript>
   </main>
   <footer>

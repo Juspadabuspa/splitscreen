@@ -1,6 +1,6 @@
 // Everything the page shows, as HTML text. Nothing here touches the browser, so the tests can read what a visitor sees.
 // Names and film titles come from strangers' feeds and from the address bar: every one of them goes through esc().
-import type { Skipped } from "./lib/link";
+import { isOneOf, linkTo, personalLink, type Skipped } from "./lib/link";
 import { bestPair, confidenceWords, films, leaders, mostShared, ranked, rankOf, remark, rows, stars, titlesOf, venn, type Match, type Person } from "./lib/match";
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
@@ -33,7 +33,7 @@ function cardHtml(m: Match, rank: number, alone: boolean, title: (key: string) =
     <div class="duel">${vennHtml(m)}${score == null ? "" : `<p class="score" data-conf="${c.confidence}">${score}<small>%</small></p>`}</div>
     <p class="meta">${films(m.seenBoth)} in both diaries · ${c.overlap} rated by both${score == null ? "" : ` · ${confidenceWords(c)}`}</p>
     <ul>${lines.join("")}</ul>
-    <p class="acts">${score == null ? "" : `<button type="button" class="save" data-friend="${them}" aria-label="Save share image, ${me} × ${them}">Save share image</button>`}<button type="button" class="copy" data-friend="${them}" aria-label="Copy link, ${me} × ${them}">Copy link</button></p>
+    <p class="acts">${score == null ? "" : `<button type="button" class="save" data-friend="${them}" aria-label="Save share image, ${me} × ${them}">Save share image</button>`}<button type="button" class="copy" data-link="${esc(linkTo(m.me.name, [m.friend.name]))}" aria-label="Copy link, ${me} × ${them}">Copy link</button></p>
   </article>`;
 }
 
@@ -54,6 +54,19 @@ function groupHtml(me: Person, friends: Person[], title: (key: string) => string
   </article>`;
 }
 
+// What to do next: share your own link or, when you aren't in this result, find out where you fit in.
+export function nextHtml(people: string[], you: string | null, host: string): string {
+  const more = `<a class="more" href="/">Compare with other friends</a>`;
+  if (!isOneOf(you, people)) return `<h2>How alike are you and…</h2>
+    <p class="choices">${people.map(p => `<a href="${esc(personalLink(p))}">${esc(p)}</a>`).join("")}</p>
+    <p>${more}</p>`;
+  const link = esc(personalLink(you));
+  return `<h2>Your own link</h2>
+    <p>Whoever opens it sees how alike the two of you are. They only type their own name.</p>
+    <p><a href="${link}">${esc(host)}${link}</a></p>
+    <p class="acts"><button type="button" class="copy" data-link="${link}" data-text="How alike is your film taste to mine?">Share my link</button>${more}</p>`;
+}
+
 export const guessHtml = (me: string, names: string[]) =>
   `<h2>Before you look: who's the closest match for ${esc(me)}?</h2>
   <div class="choices">${names.map(n => `<button type="button" data-n="${esc(n)}">${esc(n)}</button>`).join("")}<button type="button" class="skip" data-n="">Skip</button></div>`;
@@ -71,6 +84,5 @@ export function resultsHtml(me: Person, matches: Match[], skipped: Skipped[], gu
     groupHtml(me, friends, title),
     matches.length > 1 ? `<p class="acts"><button type="button" class="copy">Copy link to all of this</button></p>` : "",
     skipped.length ? `<p class="warn">Skipped: ${esc(skippedText(skipped))}.</p>` : "",
-    matches.length ? `<p class="fine">50% is roughly what we'd expect from two strangers. Scores use each person's last ~50 diary entries, allow for how harshly each of you rates, and stay close to 50% when you share few films, because a handful can mislead.</p>` : "",
   ].join("");
 }

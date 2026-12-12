@@ -2,7 +2,7 @@
 import { describe, expect, test } from "vitest";
 import { cleanUsername, keyOf, parseRSS, validUsername } from "../src/lib/letterboxd";
 import { compare, venn, type Film, type Person } from "../src/lib/match";
-import { resultsHtml, skippedText } from "../src/view";
+import { nextHtml, resultsHtml, skippedText } from "../src/view";
 
 const film = (title: string, rating: number | null, liked = false, year = "2023"): Film => ({ key: keyOf(title, year), title, year, rating, liked });
 const person = (name: string, ...films: Film[]): Person => ({ name, films });
@@ -73,9 +73,9 @@ describe("the results page", () => {
 
   test("every match can be shared on its own, and a group as a whole", () => {
     const me = person("demo_ana", film("A", 5)), ben = person("demo_ben", film("A", 4)), eli = person("demo_eli", film("Z", 5));
-    const buttons = (html: string) => [...html.matchAll(/<button [^>]*class="copy"(?: data-friend="(\w+)")?[^>]*>([^<]+)/g)].map(m => `${m[2]}: ${m[1] ?? "everyone"}`);
-    expect(buttons(page(me, [ben]))).toEqual(["Copy link: demo_ben"]);
-    expect(buttons(page(me, [ben, eli]))).toEqual(["Copy link: demo_ben", "Copy link: demo_eli", "Copy link to all of this: everyone"]);
+    const buttons = (html: string) => [...html.matchAll(/<button [^>]*class="copy"(?: data-link="([^"]+)")?[^>]*>([^<]+)/g)].map(m => `${m[2]}: ${m[1] ?? "this page's address"}`);
+    expect(buttons(page(me, [ben]))).toEqual(["Copy link: /match/demo_ana/demo_ben"]);
+    expect(buttons(page(me, [ben, eli]))).toEqual(["Copy link: /match/demo_ana/demo_ben", "Copy link: /match/demo_ana/demo_eli", "Copy link to all of this: this page's address"]);
     expect(buttons(page(me, []))).toEqual([]);
   });
 
@@ -83,6 +83,23 @@ describe("the results page", () => {
     const t = skippedText(Array.from({ length: 50 }, (_, i) => ({ name: `junk${i}`, why: "not a username" })));
     expect(t).toContain("and 42 more");
     expect(t.length).toBeLessThan(300);
+  });
+});
+
+describe("what to do next", () => {
+  test("somebody who is in the result gets their own link, whatever the capitals", () => {
+    const html = nextHtml(["demo_ana", "demo_ben"], "Demo_Ben", "example.test");
+    expect(text(html)).toContain("Your own link Whoever opens it sees how alike the two of you are.");
+    expect(html).toContain(`<a href="/with/Demo_Ben">example.test/with/Demo_Ben</a>`);
+    expect(html).toContain(`data-link="/with/Demo_Ben"`);
+  });
+
+  test("anybody else is asked to join in, with one link per person", () => {
+    for (const you of [null, "demo_cleo"]) {
+      const html = nextHtml(["demo_ana", "demo_ben"], you, "example.test");
+      expect([...html.matchAll(/href="([^"]+)"/g)].map(m => m[1])).toEqual(["/with/demo_ana", "/with/demo_ben", "/"]);
+      expect(html).not.toContain("own link");
+    }
   });
 });
 

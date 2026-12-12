@@ -1,5 +1,5 @@
 // The share card: a 1200×675 PNG (X shows 16:9 images full width), drawn on a canvas in the browser. Nothing is uploaded.
-import { linkTo, previewOf } from "./lib/link";
+import { previewOf } from "./lib/link";
 import { confidenceWords, films, rows, stars, venn, type Match } from "./lib/match";
 
 const W = 1200, H = 675, EDGE = 64;
@@ -77,19 +77,23 @@ export function drawCard(m: Match, title: (key: string) => string, guess: string
 
 const toBlob = (cv: HTMLCanvasElement) => new Promise<Blob>((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error("no image"))), "image/png"));
 
-// Phone: the native share sheet with the image attached. Desktop: download it.
-export async function shareCard(m: Match, title: (key: string) => string, guess: string | null): Promise<"shared" | "saved" | "cancelled"> {
-  const blob = await toBlob(drawCard(m, title, guess)), me = m.me.name, them = m.friend.name;
-  const file = new File([blob], `splitscreen-${me}-${them}.png`, { type: "image/png" });
-  const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
-  if (nav.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
-    try {
-      await navigator.share({ files: [file], text: `${previewOf(m).title}. QT with yours`, url: new URL(linkTo(me, [them]), location.origin).href });
-      return "shared";
-    } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") return "cancelled"; // they closed the sheet: do nothing
-    } // anything else: fall back to a download
+// A phone's own share sheet. null where there is none or it refuses, so the caller can do something else instead.
+export async function sheet(data: ShareData): Promise<"shared" | "cancelled" | null> {
+  if (!navigator.canShare?.(data) || !matchMedia("(pointer: coarse)").matches) return null;
+  try {
+    await navigator.share(data);
+    return "shared";
+  } catch (e) {
+    return e instanceof DOMException && e.name === "AbortError" ? "cancelled" : null; // cancelled: they closed the sheet
   }
+}
+
+// Phone: the share sheet, with the image and a link. Desktop: download the image.
+export async function shareCard(m: Match, title: (key: string) => string, guess: string | null, link: string): Promise<"shared" | "saved" | "cancelled"> {
+  const blob = await toBlob(drawCard(m, title, guess));
+  const file = new File([blob], `splitscreen-${m.me.name}-${m.friend.name}.png`, { type: "image/png" });
+  const did = await sheet({ files: [file], text: `${previewOf(m).title}. QT with yours`, url: new URL(link, location.origin).href });
+  if (did) return did;
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
