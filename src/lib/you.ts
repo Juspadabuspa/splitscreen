@@ -4,24 +4,26 @@
 import { validUsername } from "./letterboxd";
 
 const KEY = "splitscreen.you";
-let you: string | null = null;
 
-function tried(use: (store: Storage) => void): boolean {
+function tried<T>(use: (store: Storage) => T): T | undefined {
   try { // just asking for localStorage can throw, or give null
-    use(localStorage);
-    return true;
+    return use(localStorage);
   } catch {
-    return false;
+    return undefined;
   }
 }
 
-tried(store => {
-  const name = store.getItem(KEY);
-  if (name && validUsername(name)) you = name;
-});
-export const remembers = tried(store => { store.setItem(`${KEY}.test`, "1"); store.removeItem(`${KEY}.test`); });
+function kept(): string | null {
+  const name = tried(store => store.getItem(KEY));
+  return name && validUsername(name) ? name : null;
+}
+
+let you = kept();
+export const remembers = tried(store => { store.setItem(`${KEY}.test`, "1"); store.removeItem(`${KEY}.test`); return true; }) ?? false;
 
 export const recall = (): string | null => you;
+// Another page of this site has changed or forgotten the name since this one was opened.
+export const outdated = (): boolean => remembers && kept() !== you;
 
 export function remember(name: string) {
   you = name;

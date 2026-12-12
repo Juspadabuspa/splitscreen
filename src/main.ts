@@ -6,7 +6,7 @@
 import { cleanUsername, parseRSS, validUsername } from "./lib/letterboxd";
 import { inviteFrom, isOneOf, linkTo, personalLink, readFriends, readLink, readPersonalLink, samePerson, type Skipped } from "./lib/link";
 import { compare, leaders, ranked, scored, titlesOf, type Match, type Person } from "./lib/match";
-import { forget, recall, remember, remembers } from "./lib/you";
+import { forget, outdated, recall, remember, remembers } from "./lib/you";
 import { guessHtml, nextHtml, resultsHtml, skippedText } from "./view";
 import { shareCard, sheet } from "./card";
 
@@ -26,10 +26,11 @@ const clear = () => {
   say("");
 };
 
-// ?u=me&f=a,b is how links to a result looked before 12 Dec 2026; they keep working.
+// ?u=me&f=a,b on the front page is how links to a result looked before 12 Dec 2026; they keep working.
 const old = (name: string) => encodeURIComponent(new URLSearchParams(location.search).get(name) ?? "");
-const link = readLink(old("u") ? linkTo(old("u"), [old("f")]) : location.pathname);
-let owner = link ? null : readPersonalLink(location.pathname);
+const address = location.pathname === "/" && old("u") ? linkTo(old("u"), [old("f")]) : location.pathname;
+const link = readLink(address);
+let owner = readPersonalLink(address);
 
 interface Loaded extends Person { error?: string; gone?: boolean } // gone: trying again won't help
 
@@ -51,12 +52,13 @@ async function load(name: string): Promise<Loaded> {
   }
 }
 
-// Puts the reader, the keyboard and the screen reader at the start of what just appeared.
+// Puts the reader, the keyboard and the screen reader at the start of what just appeared. Where there's no form the screen
+// starts one line higher, at "You're demo_ben. Not you? Change": on somebody else's phone that name may not be yours.
 function show(box: HTMLElement, html: string) {
   box.innerHTML = html;
   box.hidden = false;
   box.focus({ preventScroll: true });
-  box.scrollIntoView({ block: "start" });
+  ($("form").hidden && !$("who").hidden ? $("who") : box).scrollIntoView({ block: "start" });
 }
 
 // Says on the button how it went. Its aria-label goes: a screen reader would keep reading that instead.
@@ -91,24 +93,25 @@ function next(people: string[]) {
 }
 
 function render(me: Person, matches: Match[], skipped: Skipped[], guess: string | null) {
-  const out = $("results"), everyone = [me, ...matches.map(m => m.friend)], names = everyone.map(p => p.name), you = recall();
+  const out = $("results"), everyone = [me, ...matches.map(m => m.friend)], you = recall();
   show(out, resultsHtml(me, matches, skipped, guess));
-  next(names);
+  next(everyone.map(p => p.name));
   $("fine").hidden = !matches.length;
   const first = leaders(matches), title = titlesOf(everyone);
   const wrong = guess && !first.some(m => m.friend.name === guess) ? guess : null;
 
-  out.querySelectorAll<HTMLButtonElement>("button.save").forEach(btn => btn.addEventListener("click", async () => {
-    const m = matches.find(x => x.friend.name === btn.dataset.friend)!;
-    // The image already shows this result, so the link that goes with it is the one that gives the next person theirs.
-    const to = isOneOf(you, names) ? personalLink(you) : linkTo(me.name, [m.friend.name]);
+  out.onclick = async e => {
+    const btn = (e.target as Element).closest<HTMLButtonElement>("button.save"), m = matches.find(x => x.friend.name === btn?.dataset.friend);
+    if (!btn || !m) return;
+    // The image already shows this match. If it's yours, the link that goes with it is your own: it gives the reader theirs.
+    const to = isOneOf(you, [me.name, m.friend.name]) ? personalLink(you) : linkTo(me.name, [m.friend.name]);
     try {
       const did = await shareCard(m, title, first.includes(m) ? wrong : null, to);
       if (did !== "cancelled") tell(btn, did === "shared" ? "Shared" : "Saved. Post it with \"QT with yours\"");
     } catch {
       tell(btn, "Couldn't make the image");
     }
-  }));
+  };
 }
 
 function askGuess(me: string, names: string[]): Promise<string | null> {
@@ -179,18 +182,22 @@ async function run(me: string, names: string[], skipped: Skipped[], yours: boole
   say(names.length ? `Reading ${names.length + 1} diaries…` : "Reading your diary…");
   const [mine, ...friends] = await Promise.all([me, ...names].map(load));
   if (turn !== latest) return;
+  if (yours && !mine!.error) remember(me); // now that we know it isn't a typo
+  if (mine!.gone && isOneOf(recall(), [me])) forget(); // and for as long as there's a diary under it
+  greet();
+
+  const theirs = owner ? friends[0] : undefined; // the person whose link you opened, unless that's you
+  if (theirs?.gone) return refuse(theirs); // before anything about your own diary: nobody can use this link
   if (mine!.error) {
+    const why = `${me}: ${mine!.error}.`;
     clear();
-    if (yours) { ask(); say(`${me}: ${mine!.error}.`); } else { front(); warn(`This result can't be shown. ${me}: ${mine!.error}.`); }
+    if (theirs) ask(); else front();
+    if (yours) say(why); else warn(`This result can't be shown. ${why}`);
     return;
   }
+  if (theirs?.error) return refuse(theirs);
 
-  if (yours) remember(me); // now that we know it isn't a typo
-  greet();
-  if (owner) { // its address stays as it is, so your name doesn't end up in there
-    if (friends[0]?.error) return refuse(friends[0]);
-    $("form").hidden = true;
-  }
+  if (owner) $("form").hidden = true; // its address stays as it is, so your name doesn't end up in there
   if (!names.length) {
     if (!owner) history.replaceState(null, "", personalLink(me));
     say("");
@@ -226,9 +233,15 @@ $("change").addEventListener("click", () => {
   forget();
   clear();
   meBox.value = "";
-  if (owner) { ask(); void check(); } else front();
+  if (owner) { ask(); void check(); } else {
+    history.replaceState(null, "", "/"); // the old name could be in there
+    front();
+  }
   meBox.focus();
 });
+
+// With the Back button a browser can show a page just as you left it, also when the name on it has been forgotten since.
+addEventListener("pageshow", e => { if (e.persisted && outdated()) location.reload(); });
 
 const you = recall();
 if (!remembers) $("kept").textContent = "This browser doesn't remember things for sites, so you'll type your name each time.";
@@ -246,5 +259,5 @@ if (link) {
   void check();
 } else {
   front();
-  if (location.pathname !== "/" || old("u")) warn("There's nothing at that address. Type two names to compare them.");
+  if (address !== "/") warn("There's nothing at that address. Type two names to compare them.");
 }
