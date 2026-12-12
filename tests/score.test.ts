@@ -98,6 +98,13 @@ describe("compatibility()", () => {
 
 // Added 12 Dec 2026, after ranking made-up people (score.trust.test.ts) showed what was wrong. The spec above is unchanged.
 describe("compatibility(), after the trust test", () => {
+  test("50 means no more alike than strangers: unrelated ratings land below it, not on it", () => {
+    const a = [5, 1, 5, 1, 5, 1, 5, 1, 5, 1, 5, 1], b = [5, 5, 1, 1, 5, 5, 1, 1, 5, 5, 1, 1]; // correlation exactly 0
+    expect(compatibility(user(a), user(b)).score).toBe(42);
+    expect(compatibility(user(spread), user(spread)).score).toBe(100);
+    expect(compatibility(user(spread), user(spread.map(x => 6 - x))).score).toBe(0);
+  });
+
   test("someone who gives every film the same stars tells us nothing: 50, low confidence, and it says so", () => {
     const r = compatibility(user(Array(20).fill(3.5)), user(spread));
     expect(r).toMatchObject({ score: 50, confidence: "low", flat: true });

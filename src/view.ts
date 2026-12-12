@@ -71,6 +71,6 @@ export function resultsHtml(me: Person, matches: Match[], skipped: Skipped[], gu
     ...ranked(matches).map((m, i) => cardHtml(m, i + 1, matches.length === 1, title)),
     groupHtml(me, friends, title),
     skipped.length ? `<p class="warn">Skipped: ${esc(skippedText(skipped))}.</p>` : "",
-    matches.length ? `<p class="fine">Scores use each person's last ~50 diary entries, centred on how harshly each of you rates, and pulled towards 50% when you share few films. <button id="share" type="button">Copy link to this</button></p>` : "",
+    matches.length ? `<p class="fine">50% is roughly what we'd expect from two strangers. Scores use each person's last ~50 diary entries, allow for how harshly each of you rates, and stay close to 50% when you share few films, because a handful can mislead. <button id="share" type="button">Copy link to this</button></p>` : "",
   ].join("");
 }

@@ -21,22 +21,26 @@ describe("a stranger above a close friend (50% = coin toss; limits leave room fo
     expect(wrong("generous friend", 10, 10).wrong).toBeLessThan(19);   // about 12%
   });
 
+  test("sharing fewer films doesn't put a close friend below strangers (it used to: 53% and 50%)", () => {
+    expect(wrong("ordinary people", 3, 10).wrong).toBeLessThan(45);    // about 36%
+    expect(wrong("ordinary people", 3, 30).wrong).toBeLessThan(35);    // about 25%
+    expect(wrong("ordinary people", 10, 3).wrong).toBeLessThan(9);     // about 3%: the price, it was 1%
+  });
+
   test("one close friend among five names, 2 to 15 shared films each: first place is a hint, not a verdict", () => {
-    expect(notOnTop(compatibility, {}, [2, 15], 400)).toBeLessThan(46); // about 38%
+    expect(notOnTop(compatibility, {}, [2, 15], 400)).toBeLessThan(42); // about 33%, it was 36%
     expect(notOnTop(compatibility, {}, [30, 30], 400)).toBeLessThan(5); // about 1%
+  });
+
+  test("50 is what strangers get", () => {
+    for (const n of [3, 10, 30]) expect(Math.abs(wrong("ordinary people", n, n).stranger - 50)).toBeLessThan(5);
   });
 
   // Known weak spots, written down so nobody forgets them. If one of these fails because the score got better, good:
   // tighten the limit.
-  test("still weak: a close friend who shares fewer films with you than a stranger does", () => {
-    expect(wrong("ordinary people", 3, 10).wrong).toBeGreaterThan(45); // about 53%: worse than a coin toss
-    expect(wrong("ordinary people", 3, 30).wrong).toBeGreaterThan(42); // about 50%
-    expect(wrong("ordinary people", 10, 10).stranger).toBeGreaterThan(56); // why: 50 means "don't know", but strangers get 60
-  });
-
   test("still weak: shared films you both merely liked, and big hits everyone liked", () => {
     expect(wrong("shared films all merely liked", 10, 10).wrong).toBeGreaterThan(25); // about 36%
-    expect(wrong("shared films all big hits", 10, 10).stranger).toBeGreaterThan(70);  // strangers look like an 82% match
+    expect(wrong("shared films all big hits", 10, 10).stranger).toBeGreaterThan(70);  // strangers look like a 78% match
   });
 });
 

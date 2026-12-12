@@ -4,7 +4,8 @@
 // The research behind each step (full citations in the plan / README):
 //  - centre each person on their own mean rating, so a harsh rater and a generous one can still match
 //    (Koren, Bell & Volinsky 2009)
-//  - shrink towards 50 when the overlap is small; 50 means "no information" (Herlocker et al. 1999, 2002:
+//  - 50 is what two strangers get. They agree a bit too, because good films please most people (STRANGERS below)
+//  - shrink towards 50 when the overlap is small, because a few films can mislead (Herlocker et al. 1999, 2002:
 //    significance weighting; SHRINK_AT below is our own constant, tested, not theirs)
 //  - a shared rare film says more than a shared blockbuster (popularity bias: Abdollahpouri et al. 2019)
 //  - shared dislikes count, and get named (Bosson et al. 2006)
@@ -20,7 +21,7 @@ export interface Rated {
 export type Confidence = "none" | "low" | "medium" | "high";
 
 export interface Compatibility {
-  score: number | null;     // 0–100; 50 = no signal; null only when nothing is shared at all
+  score: number | null;     // 0–100; 50 = like two strangers, or no signal; null only when nothing is shared at all
   confidence: Confidence;   // from the number of films you've both rated; low when one of you gives them all the same stars
   overlap: number;          // films both have rated
   flat: boolean;            // one of you gave every shared film your usual stars, so there is no signal and the score is 50
@@ -30,6 +31,10 @@ export interface Compatibility {
 }
 
 const SHRINK_AT = 10;          // full trust from 10 shared rated films; fewer → pulled towards 50
+// How alike two strangers' ratings are (a correlation; 1 = identical). Our estimate from made-up raters, not a measured
+// number: replace it when there are enough real pairs. With 0 here, as it used to be, strangers average 60 and a close
+// friend with 3 shared films loses to a stranger with 10 more often than not.
+const STRANGERS = 0.2;
 const DEFAULT_POPULARITY = 50; // a film with no TMDB popularity counts as average
 
 // One rated entry per film. A diary can log the same film twice (rewatches); the feed is newest first, so the
@@ -69,10 +74,11 @@ export function compatibility(a: Rated[], b: Rated[]): Compatibility {
   }
   const denom = Math.sqrt(sxx * syy);
   const flat = denom < 1e-9; // a flat rater gives no signal, not NaN
-  const r = flat ? 0 : Math.max(-1, Math.min(1, sxy / denom));
+  const r = flat ? STRANGERS : Math.max(-1, Math.min(1, sxy / denom));
 
-  const shrunk = r * Math.min(overlap, SHRINK_AT) / SHRINK_AT;
-  const score = Math.round(50 + 50 * shrunk);
+  const trust = Math.min(overlap, SHRINK_AT) / SHRINK_AT;
+  const beyond = r >= STRANGERS ? (r - STRANGERS) / (1 - STRANGERS) : (r - STRANGERS) / (1 + STRANGERS); // -1 to 1
+  const score = Math.round(50 + 50 * trust * beyond);
   const confidence: Confidence = flat || overlap < 5 ? "low" : overlap < 15 ? "medium" : "high";
 
   const hearts = (p: typeof pairs[number]) => Number(p.likedA) + Number(p.likedB);
