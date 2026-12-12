@@ -9,8 +9,8 @@ Every match has its own link, `/match/<you>/<friend>`. Its preview in X, WhatsAp
 
 - **The picture** is one of 102 ready-made ones in `public/score/`, one per score, so it costs nothing to serve and nobody can put their own words on it. Names and films are only in the text, and come from public diaries, never from the link alone.
 - **If a diary can't be read** (no such person, private, empty, Letterboxd down) the link shows the site's standard preview.
-- **Limits**, per minute and per Cloudflare location: 60 new diaries per visitor, 120 for all previews together. A diary read in the last 30 minutes doesn't count.
-- **Cloudflare's free plan** allows 100,000 Worker requests a day. Opening a page or a picture doesn't use one; each diary read and each preview does. So that's about 20,000 comparisons of five people a day.
+- **Limit:** each visitor can ask for 60 new diaries a minute, link previews included. A diary read in the last 30 minutes doesn't count. Each Cloudflare location counts, and keeps diaries, for itself.
+- **Cloudflare's free plan** allows 100,000 Worker requests a day. Opening a page or a picture doesn't use one; each diary read and each preview does. So that's about 20,000 comparisons of five people a day. A crowd can use that up, and so can one busy script. The page then still opens, but says it's full for today; the count starts again at midnight UTC. Code in the Worker can't prevent that, Cloudflare's paid plan can.
 
 ## How it gets data (and what it never does)
 - A user's **public RSS feed** (about 50 recent diary entries), relayed by a small Cloudflare Worker with a 30-minute cache. That's the feed Letterboxd publishes for readers.
@@ -44,8 +44,8 @@ npm run dev       # the page with live reload, using the Worker from the line ab
 ## Layout
 - `src/lib/letterboxd.ts`: RSS, CSV and zip parsing (ported from ReelRecall)
 - `src/lib/score.ts`: the compatibility score (spec in `tests/score.test.ts`, how often it's wrong in `tests/score.trust.test.ts`)
-- `src/lib/match.ts`: two diaries side by side, for the page and the share image
-- `src/lib/link.ts`: a match's address, and the words its preview shows
+- `src/lib/match.ts`: two diaries side by side, for the page, the share image and the link preview
+- `src/lib/link.ts`: a match's address, who is in it, and the words its preview shows
 - `src/view.ts`: the page's text and circles; `src/main.ts`: the form, the network and the clipboard; `src/card.ts`: the share image
 - `worker/index.ts`, `worker/feed.ts`, `worker/preview.ts`: the Worker that reads the feeds and fills in link previews
 - `tools/score-pictures.py`: draws `public/score/` (needs Python with Pillow, and the Inter font)

@@ -36,9 +36,10 @@ const TROUBLE = {
   demo_slow: s => setTimeout(() => s.writeHead(200).end(feed("demo_slow", PEOPLE.demo_ben)), 20_000),
 };
 
+const TITLES = [...new Set(Object.values(PEOPLE).flat().map(([title]) => title))]; // a film has the same number in every diary
 const xml = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const feed = (user, films) => `<?xml version='1.0' encoding='utf-8'?> <rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:letterboxd="https://letterboxd.com" xmlns:tmdb="https://themoviedb.org"> <channel> <title>Letterboxd - ${user}</title> <link>https://letterboxd.com/${user}/</link> <description>Letterboxd - ${user}</description>
-${films.map(([title, year, rating, liked], i) => `<item> <title>${xml(title)}, ${year}</title> <link>https://letterboxd.com/${user}/film/made-up-${i}/</link> <guid isPermaLink="false">letterboxd-watch-${9000 + i}</guid> <letterboxd:watchedDate>2026-12-01</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>${xml(title)}</letterboxd:filmTitle> <letterboxd:filmYear>${year}</letterboxd:filmYear> ${rating == null ? "" : `<letterboxd:memberRating>${rating.toFixed(1)}</letterboxd:memberRating> `}<letterboxd:memberLike>${liked ? "Yes" : "No"}</letterboxd:memberLike> <tmdb:movieId>${1000 + i}</tmdb:movieId> <description><![CDATA[ <p>Watched on Tuesday December 1, 2026.</p> ]]></description> <dc:creator>${user}</dc:creator> </item>`).join("\n")}
+${films.map(([title, year, rating, liked], i) => `<item> <title>${xml(title)}, ${year}</title> <link>https://letterboxd.com/${user}/film/made-up-${i}/</link> <guid isPermaLink="false">letterboxd-watch-${9000 + i}</guid> <letterboxd:watchedDate>2026-12-01</letterboxd:watchedDate> <letterboxd:rewatch>No</letterboxd:rewatch> <letterboxd:filmTitle>${xml(title)}</letterboxd:filmTitle> <letterboxd:filmYear>${year}</letterboxd:filmYear> ${rating == null ? "" : `<letterboxd:memberRating>${rating.toFixed(1)}</letterboxd:memberRating> `}<letterboxd:memberLike>${liked ? "Yes" : "No"}</letterboxd:memberLike> <tmdb:movieId>${1000 + TITLES.indexOf(title)}</tmdb:movieId> <description><![CDATA[ <p>Watched on Tuesday December 1, 2026.</p> ]]></description> <dc:creator>${user}</dc:creator> </item>`).join("\n")}
 </channel></rss>`;
 
 createServer((req, res) => {

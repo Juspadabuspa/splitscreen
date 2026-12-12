@@ -12,7 +12,7 @@
 //  - every number is explained by named films (Zhang & Chen 2018)
 
 export interface Rated {
-  key: string;             // keyOf(title, year)
+  key: string;             // the same for both people when it's the same film
   rating: number | null;   // 0.5–5; null = watched but unrated
   liked?: boolean;
   popularity?: number;     // TMDB popularity; higher = more mainstream. Missing = treat as average.

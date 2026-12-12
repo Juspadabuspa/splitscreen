@@ -2,7 +2,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, test } from "vitest";
 import { keyOf } from "../src/lib/letterboxd";
-import { linkTo, previewOf, readLink } from "../src/lib/link";
+import { linkTo, previewOf, readFriends, readLink } from "../src/lib/link";
 import { compare, type Film } from "../src/lib/match";
 
 type Rated = [title: string, mine: number, theirs: number];
@@ -52,8 +52,18 @@ describe("the words of a shared link", () => {
 test("the address: friends in order, read back the same, nonsense refused", () => {
   expect(linkTo("demo_ana", ["demo_ben", "demo_cleo"])).toBe("/match/demo_ana/demo_ben/demo_cleo");
   expect(readLink("/match/demo_ana/demo_ben/demo_cleo")).toEqual({ me: "demo_ana", friends: ["demo_ben", "demo_cleo"] });
-  expect(readLink("/match/demo_ana/demo%5Fben/")).toEqual({ me: "demo_ana", friends: ["demo_ben"] });
+  expect(readLink("/Match/demo_ana/demo%5Fben/")).toEqual({ me: "demo_ana", friends: ["demo_ben"] });
   for (const path of ["/", "/match", "/match/", "/match/demo_ana", "/match/demo_ana/", "/match//demo_ben", "/match/%zz/b", "/nope/a/b"]) expect(readLink(path)).toBeNull();
+});
+
+test("names: what people paste, each once, at most eight, and a reason for everyone left out", () => {
+  const { names, skipped } = readFriends("@demo_ben, demo_cleo;DEMO_BEN\nhttps://letterboxd.com/demo_dee/ Demo_Ana jo-hn f1 f2 f3 f4 f5 f6", "demo_ana");
+  expect(names).toEqual(["demo_ben", "demo_cleo", "demo_dee", "f1", "f2", "f3", "f4", "f5"]);
+  expect(skipped).toEqual([
+    { name: "Demo_Ana", why: "that's the person being compared" },
+    { name: "jo-hn", why: "not a username: letters, numbers and _ only" },
+    { name: "f6", why: "only 8 friends at a time" },
+  ]);
 });
 
 test("there is a 1200×630 picture for every score, small enough for WhatsApp", () => {

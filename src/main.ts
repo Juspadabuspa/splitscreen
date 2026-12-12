@@ -1,44 +1,32 @@
 // The page: your username + friends' usernames → one Venn per friend, ranked, plus the best-matched pair in the group.
 // This file does the browser work (form, network, clipboard, focus). view.ts decides what is shown.
 import { cleanUsername, parseRSS, validUsername } from "./lib/letterboxd";
-import { linkTo, readLink } from "./lib/link";
+import { linkTo, readFriends, readLink, type Skipped } from "./lib/link";
 import { compare, leaders, ranked, scored, titlesOf, type Match, type Person } from "./lib/match";
-import { guessHtml, resultsHtml, skippedText, type Skipped } from "./view";
+import { guessHtml, resultsHtml, skippedText } from "./view";
 import { shareCard } from "./card";
 
 const API = (import.meta.env.VITE_API as string | undefined) ?? ""; // same address as the page
-const MAX_FRIENDS = 8;
 const TIMEOUT = 15_000;
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
-const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 async function load(name: string): Promise<Person & { error?: string }> {
   const fail = (error: string) => ({ name, films: [], error });
   try {
     const res = await fetch(`${API}/api/rss/${name.toLowerCase()}`, { signal: AbortSignal.timeout(TIMEOUT) });
+    const upstream = res.headers.get("X-Upstream-Status");
+    // Our Worker says how every failure came about. One without that is Cloudflare's own, and a 429 then means that the
+    // free plan's requests for today are used up.
+    if (!res.ok && !upstream) return fail(res.status === 429 ? "Splitscreen is full for today, try again tomorrow" : `Splitscreen itself has a problem [${res.status}], try again later`);
     if (res.status === 404) return fail("no public diary under that name");
     if (res.status === 429) return fail("too many new diaries at once, try again in a minute");
-    if (!res.ok) return fail(`Letterboxd didn't answer [${res.headers.get("X-Upstream-Status") ?? res.status}], try again in a minute`);
+    if (!res.ok) return fail(`Letterboxd didn't answer [${upstream}], try again in a minute`);
     const films = parseRSS(await res.text(), false);
     return films.length ? { name, films } : fail("no films in that diary yet");
   } catch (e) {
     return fail(e instanceof DOMException && e.name === "TimeoutError" ? "took too long to answer" : "couldn't read that diary");
   }
-}
-
-// Splits what was typed into names we can ask for and names we can't, with the reason. Nothing is dropped silently.
-function parseFriends(text: string, me: string): { names: string[]; skipped: Skipped[] } {
-  const names: string[] = [], skipped: Skipped[] = [];
-  for (const word of text.split(/[\s,;]+/).filter(Boolean)) {
-    const name = cleanUsername(word);
-    if (!validUsername(name)) skipped.push({ name: word.length > 40 ? `${word.slice(0, 40)}…` : word, why: "not a username: letters, numbers and _ only" });
-    else if (same(name, me)) skipped.push({ name, why: "that's the person being compared" });
-    else if (names.some(n => same(n, name))) continue;
-    else if (names.length >= MAX_FRIENDS) skipped.push({ name, why: `only ${MAX_FRIENDS} friends at a time` });
-    else names.push(name);
-  }
-  return { names, skipped };
 }
 
 // Puts the reader, the keyboard and the screen reader at the start of what just appeared.
@@ -105,7 +93,7 @@ async function run(meText: string, friendsText: string) {
   const turn = ++latest, status = $("status"), say = (text: string) => { status.textContent = text; };
   $("results").hidden = true;
   $("guess").hidden = true;
-  const me = cleanUsername(meText), { names, skipped } = parseFriends(friendsText, me);
+  const me = cleanUsername(meText), { names, skipped } = readFriends(friendsText, me);
   if (!validUsername(me)) { say("Your username doesn't look right: letters, numbers and _ only."); $("me").focus(); return; }
   if (!names.length) { say(skipped.length ? `Nobody to compare yet. Skipped: ${skippedText(skipped)}.` : "Add at least one friend's username."); $("friends").focus(); return; }
 

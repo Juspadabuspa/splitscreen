@@ -1,28 +1,33 @@
-// Reads one person's public RSS feed from Letterboxd, politely: only that feed, at most once per 30 minutes.
+// Reads one person's public RSS feed from Letterboxd, politely: only that feed, and then not again for 30 minutes (each
+// Cloudflare location counts for itself).
 // Letterboxd's terms forbid scraping, so a web page must never be fetched, not even by following a redirect.
 
 export interface Env {
   ASSETS: Fetcher;      // the built page
   VISITORS: RateLimit;  // how many new diaries one visitor may ask for
-  PREVIEWS: RateLimit;  // how many new diaries all link previews together may ask for
   FEED_ORIGIN?: string; // for tests on your own PC with made-up feeds; never set on the live site
 }
 
-const UA = "splitscreen/0.0 (RSS reader; one fetch per user per 30 min)";
+const UA = "splitscreen/0.0 (RSS reader; keeps each feed for 30 min)";
 const LETTERBOXD = "https://letterboxd.com";
 const TIMEOUT = 8_000;
 // How long an answer is kept, in seconds. "No such user" and "Letterboxd refused" are kept too, so asking for them
 // again and again doesn't reach Letterboxd again and again.
 const KEEP = { ok: 1800, missing: 600, failed: 60 };
 
+// A home with IPv6 has billions of addresses that all start with the same four groups, so those count as one visitor.
+// "::" stands for groups of zeros, so nothing after it is one of the four.
+const visitor = (req: Request) => (req.headers.get("CF-Connecting-IP") ?? "").split("::")[0]!.split(":").slice(0, 4).join(":");
+
 // status: 200 with the feed, 404 no such public diary, 502 Letterboxd failed (upstream says how: an HTTP code or a word),
-// 429 whoever asks has had enough new diaries for now. A diary we still have a copy of is never refused.
-export async function readFeed(name: string, env: Env, ctx: ExecutionContext, limit: RateLimit, who: string): Promise<Response> {
+// 429 whoever sent this request has had enough new diaries for now. A diary we still have a copy of is never refused.
+// The page tells our failures from Cloudflare's own by X-Upstream-Status.
+export async function readFeed(name: string, req: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
   const user = name.toLowerCase(), cache = caches.default;
   const key = new Request(`${LETTERBOXD}/${user}/rss/`);
   const hit = await cache.match(key);
   if (hit) return hit;
-  if (!(await limit.limit({ key: who })).success) return new Response(null, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store", "X-Upstream-Status": "busy" } });
+  if (!(await env.VISITORS.limit({ key: visitor(req) })).success) return new Response(null, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store", "X-Upstream-Status": "busy" } });
 
   const { status, xml, upstream } = await fetchFeed(user, env.FEED_ORIGIN ?? LETTERBOXD);
   const keep = status === 200 ? KEEP.ok : status === 404 ? KEEP.missing : KEEP.failed;

@@ -6,17 +6,14 @@ import worker from "./index";
 const FEED = `<?xml version='1.0'?><rss version="2.0"><channel></channel></rss>`;
 const PAGE = readFileSync(new URL("../index.html", import.meta.url), "utf8");
 let answers: Record<string, () => Response>, asked: string[], waiting: Promise<unknown>[], store: Map<string, Response>;
-let limits: Record<"VISITORS" | "PREVIEWS", Map<string, number>>; // how often each limit was asked, per key
-let allowed: number;
+let visitors: Map<string, number>, allowed: number; // how many new diaries each visitor asked for, and how many they may
 const ctx = { waitUntil: (p: Promise<unknown>) => { waiting.push(p); }, passThroughOnException() {}, props: {} } as unknown as ExecutionContext;
-const limit = (name: "VISITORS" | "PREVIEWS") => ({ limit: async ({ key }: { key: string }) => {
-  const n = (limits[name].get(key) ?? 0) + 1;
-  limits[name].set(key, n);
-  return { success: n <= allowed };
-} });
 const env = {
   ASSETS: { fetch: async (url: string) => (expect(url).toBe("https://example.test/"), new Response(PAGE, { headers: { "Content-Type": "text/html", ETag: '"page"' } })) } as unknown as Fetcher,
-  VISITORS: limit("VISITORS"), PREVIEWS: limit("PREVIEWS"),
+  VISITORS: { limit: async ({ key }: { key: string }) => {
+    visitors.set(key, (visitors.get(key) ?? 0) + 1);
+    return { success: visitors.get(key)! <= allowed };
+  } },
 };
 const get = async (path: string, method = "GET", ip = "203.0.113.5") => {
   const res = await worker.fetch(new Request(`https://example.test${path}`, { method, headers: { "CF-Connecting-IP": ip } }) as never, env, ctx);
@@ -25,8 +22,7 @@ const get = async (path: string, method = "GET", ip = "203.0.113.5") => {
 };
 
 beforeEach(() => {
-  asked = []; waiting = []; store = new Map(); answers = {}; allowed = Infinity;
-  limits = { VISITORS: new Map(), PREVIEWS: new Map() };
+  asked = []; waiting = []; store = new Map(); answers = {}; visitors = new Map(); allowed = Infinity;
   vi.stubGlobal("caches", { default: {
     match: async (r: Request) => store.get(r.url)?.clone(),
     put: async (r: Request, res: Response) => { store.set(r.url, res); },
@@ -117,6 +113,7 @@ describe("/api/rss/<user>", () => {
     const refused = await get("/api/rss/a3");
     expect(refused.status).toBe(429);
     expect(refused.headers.get("Retry-After")).toBe("60");
+    expect(refused.headers.get("X-Upstream-Status")).toBe("busy"); // how the page knows this 429 from Cloudflare's own
     expect((await get("/api/rss/a1")).status).toBe(200); // we still have a copy of that one
     expect((await get("/api/rss/a3", "GET", "203.0.113.6")).status).toBe(200); // and the refusal wasn't remembered
     expect(asked).toHaveLength(3);
@@ -128,7 +125,7 @@ describe("/api/rss/<user>", () => {
   ])("a home with IPv6 counts as one visitor: %s", async (home, one, other) => {
     await get("/api/rss/nobody_1", "GET", one);
     await get("/api/rss/nobody_2", "GET", other);
-    expect([...limits.VISITORS]).toEqual([[home, 2]]);
+    expect([...visitors]).toEqual([[home, 2]]);
   });
 });
 
@@ -162,12 +159,20 @@ describe("/match/<person>/<friend>, as X, WhatsApp and Discord see it", () => {
     expect(body(html)).toBe(body(PAGE)); // a browser too old to say it's one ends up here, and must get the same page
   });
 
-  test("a group link shows the first friend and reads nobody else", async () => {
+  test("a group link shows the first friend, reads nobody else, and has the other names only in its own address", async () => {
     answers = { "/demo_ana/rss/": diary(...films), "/demo_ben/rss/": diary(...films), "/demo_cleo/rss/": diary(...films) };
-    const html = await (await get("/match/demo_ana/demo_ben/demo_cleo/jo-hn")).text();
+    const html = await (await get("/match/demo_ana/demo_ben/demo_cleo/you_have_won_a_prize/jo-hn")).text();
     expect(meta(html, "og:title")).toContain("demo_ana × demo_ben:");
-    expect(meta(html, "og:url")).toBe("https://example.test/match/demo_ana/demo_ben/demo_cleo");
+    expect(meta(html, "og:url")).toBe("https://example.test/match/demo_ana/demo_ben/demo_cleo/you_have_won_a_prize");
+    expect(html.split("you_have_won")).toHaveLength(2);
     expect(asked).toHaveLength(2);
+  });
+
+  test("a sloppy link means the same people here as on the page", async () => {
+    answers = { "/demo_ana/rss/": diary(...films), "/demo_ben/rss/": diary(...films) };
+    const html = await (await get("/Match/@demo_ana/jo-hn/DEMO_ANA/%20demo_ben,f1/f1/f2/f3/f4/f5/f6/f7/f8/")).text();
+    expect(meta(html, "og:title")).toContain("demo_ana × demo_ben:");
+    expect(meta(html, "og:url")).toBe("https://example.test/match/demo_ana/demo_ben/f1/f2/f3/f4/f5/f6/f7");
   });
 
   test("film titles can't become part of the page", async () => {
@@ -188,18 +193,19 @@ describe("/match/<person>/<friend>, as X, WhatsApp and Discord see it", () => {
       expect(res.headers.get("Cache-Control")).toBe("no-store");
       expect(await res.text(), friend).toBe(PAGE);
     }
-    expect(await (await get("/match/you_have_won_a_prize/demo_ana")).text()).toBe(PAGE);
+    for (const path of ["/match/you_have_won_a_prize/demo_ana", "/match", "/match/", "/match/demo_ana"]) expect(await (await get(path)).text(), path).toBe(PAGE);
   });
 
-  test("a flood of links stops asking Letterboxd, but links we have the diaries for still work, and so does the page", async () => {
-    answers = { "/demo_ana/rss/": diary(...films), "/demo_ben/rss/": diary(...films) };
-    allowed = 10;
-    expect(await (await get("/match/demo_ana/demo_ben")).text()).not.toBe(PAGE);
-    for (let i = 0; i < 100; i++) await get(`/match/made_up_${i}/made_up_too_${i}`, "GET", `203.0.113.${i}`);
-    expect(asked).toHaveLength(10);
-    expect(await (await get("/match/demo_ana/demo_ben")).text()).not.toBe(PAGE);
-    expect((await get("/api/rss/demo_cleo")).status).toBe(404); // asked, and answered
-    expect(asked).toHaveLength(11);
+  test("a flood of links from one visitor stops asking Letterboxd, and spoils nothing for anybody else", async () => {
+    answers = { "/demo_ana/rss/": diary(...films), "/demo_ben/rss/": diary(...films), "/demo_cleo/rss/": diary(...films) };
+    const flood = "203.0.113.66", standard = async (path: string, ip?: string) => (await (await get(path, "GET", ip)).text()) === PAGE;
+    allowed = 6;
+    expect(await standard("/match/demo_ana/demo_ben", flood)).toBe(false);
+    for (let i = 0; i < 50; i++) await get(`/match/made_up_${i}/made_up_too_${i}`, "GET", flood);
+    expect(asked).toHaveLength(6);
+    expect((await get("/api/rss/demo_cleo", "GET", flood)).status).toBe(429); // the page and previews count together
+    expect(await standard("/match/demo_ana/demo_ben", flood)).toBe(false); // we still have those diaries
+    expect(await standard("/match/demo_ana/demo_cleo")).toBe(false); // somebody else, with a diary we have to ask for
   });
 
   test("HEAD gives the headers only, other methods are refused", async () => {

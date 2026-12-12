@@ -50,8 +50,8 @@ export function drawCard(m: Match, title: (key: string) => string, guess: string
   ctx.fillText(`${films(m.seenBoth)} in both diaries`, cx, cy + R + 40);
 
   // score
-  if (m.c.score != null) {
-    style("800 190px", C.ink, "right"); ctx.fillText(String(m.c.score), W - EDGE - 70, 330);
+  if (m.score != null) {
+    style("800 190px", C.ink, "right"); ctx.fillText(String(m.score), W - EDGE - 70, 330);
     style("700 70px", C.dim, "right"); ctx.fillText("%", W - EDGE, 330);
   }
   style("500 24px", C.dim, "right");

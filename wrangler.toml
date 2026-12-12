@@ -13,14 +13,10 @@ directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 
-# How many diaries we don't have a copy of may be asked for, per minute and per Cloudflare location. This keeps a script
-# from using us to bother Letterboxd. The ids are just numbers we picked.
+# How many diaries we don't have a copy of one visitor may ask for, per minute and per Cloudflare location. This keeps a
+# script from using us to bother Letterboxd. A full comparison is 9 diaries, a link preview 2. There is no limit for
+# everybody together: one script could use that up and so stop everyone else. The id is just a number we picked.
 [[ratelimits]]
-name = "VISITORS" # each visitor; a full comparison is 9 diaries
+name = "VISITORS"
 namespace_id = "8823001"
 simple = { limit = 60, period = 60 }
-
-[[ratelimits]]
-name = "PREVIEWS" # all link previews together, so a flood of those can't stop people from using the page
-namespace_id = "8823002"
-simple = { limit = 120, period = 60 }

@@ -28,9 +28,13 @@ describe("the results page", () => {
   test("someone who gives everything the same stars is named, and never wins the guess", () => {
     const me = person("demo_ana", film("A", 5), film("B", 1), film("C", 3)), flat = person("demo_flat", film("A", 3.5), film("B", 3.5), film("C", 3.5));
     const opposite = person("demo_dee", film("A", 1), film("B", 5), film("C", 3));
-    const t = text(page(me, [flat, opposite], "demo_dee"));
+    const html = page(me, [flat, opposite], "demo_dee"), t = text(html);
     expect(t).toContain("demo_flat gives every film the same stars, so we can't tell how alike they are.");
     expect(t).toContain("You guessed demo_dee. You were right.");
+    expect(t.indexOf("#1 demo_ana × demo_dee")).toBeGreaterThan(0); // a real score comes first, however low
+    expect(t.indexOf("demo_ana × demo_flat")).toBeGreaterThan(t.indexOf("#1 demo_ana × demo_dee"));
+    expect(t).not.toMatch(/#\d demo_ana × demo_flat/);
+    expect(html.match(/class="score"/g)).toHaveLength(1); // and no 50% that means nothing
   });
 
   test("says which of the reasons it is when there's no score", () => {
@@ -54,7 +58,9 @@ describe("the results page", () => {
     const opposite = person("demo_dee", film("A", 1), film("B", 5), film("C", 3)), stranger = person("demo_eli", film("Z", 5));
     expect(text(page(me, [twin("demo_ben"), opposite], "demo_ben"))).toContain("You guessed demo_ben. You were right.");
     expect(text(page(me, [twin("demo_ben"), opposite], "demo_dee"))).toContain("You guessed demo_dee. It's demo_ben.");
-    expect(text(page(me, [twin("demo_ben"), twin("demo_cleo"), opposite], "demo_cleo"))).toContain("You were right, tied with demo_ben.");
+    const tie = text(page(me, [twin("demo_ben"), opposite, twin("demo_cleo")], "demo_cleo"));
+    expect(tie).toContain("You were right, tied with demo_ben.");
+    expect([...tie.matchAll(/#(\d) demo_ana × (\w+)/g)].map(m => `${m[1]} ${m[2]}`)).toEqual(["1 demo_ben", "1 demo_cleo", "3 demo_dee"]);
     expect(text(page(me, [twin("demo_ben"), twin("demo_cleo"), opposite], "demo_dee"))).toContain("It's a tie: demo_ben and demo_cleo.");
     expect(page(me, [stranger], "demo_eli")).not.toContain("You guessed");
   });
@@ -96,6 +102,14 @@ describe("usernames and film names", () => {
   test("accepts what people paste", () => {
     for (const s of ["demo_ana", " demo_ana ", "@demo_ana", "letterboxd.com/demo_ana", "https://letterboxd.com/demo_ana/", "https://www.letterboxd.com/demo_ana/films/diary/?x=1"]) expect(cleanUsername(s)).toBe("demo_ana");
     for (const s of ["jo-hn", "https://boxd.it/abc1", "<b>", "a", ""]) expect(validUsername(cleanUsername(s))).toBe(false);
+  });
+
+  test("the feed's film number decides what is the same film; without one, title and year do", () => {
+    const entry = (title: string, id = "") => `<item><guid isPermaLink="false">letterboxd-watch-1</guid><letterboxd:filmTitle>${title}</letterboxd:filmTitle><letterboxd:filmYear>2020</letterboxd:filmYear>${id && `<tmdb:movieId>${id}</tmdb:movieId>`}</item>`;
+    const different = (...items: string[]) => new Set(parseRSS(`<rss>${items.join("")}</rss>`).map(f => f.key)).size;
+    expect(different(entry("The Father", "1"), entry("Father", "2"))).toBe(2); // two real films from 2020
+    expect(different(entry("The Father", "1"), entry("The Father", "1"))).toBe(1);
+    expect(different(entry("The Father"), entry("The Father"), entry("Tenet"))).toBe(2);
   });
 
   test("films without a Latin title stay different films", () => {

@@ -5,7 +5,7 @@
 //  Export zip (Settings → Data → Export): watched.csv, ratings.csv, diary.csv, reviews.csv, watchlist.csv, profile.csv …
 
 export interface DiaryEntry {
-  key: string;          // normalised "title|year", the join key across users
+  key: string;          // the same for everyone who logged this film: its TMDB number, or a normalised "title|year" when the feed has none
   title: string;
   year: string;
   rating: number | null; // 0.5–5, null when unrated
@@ -22,14 +22,11 @@ export interface LibraryFilm {
   logs: number; rewatch: boolean; review: string; tags: string[];
 }
 
-// Letters of every script are kept: films without a Latin title ("花樣年華") must not all collapse into one key. These ranges
-// are punctuation and spaces. \p{L} would say it more neatly, but setting that up was the slowest part of a link preview
-// (21 of 54 ms on a busy PC), and a Worker gets 10 ms per request.
-const PUNCTUATION = /[\x00-\x2f\x3a-\x60\x7b-\xbf\u2000-\u206f\u3000-\u303f]+/g;
+// Letters and digits of every script are kept: films without a Latin title ("花樣年華") must not all collapse into one key.
 export function norm(title: string): string {
   const t = String(title).trim();
   return t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/&/g, "and").replace(PUNCTUATION, " ").trim().replace(/^(the|a|an) /, "") || t;
+    .replace(/&/g, "and").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim().replace(/^(the|a|an) /, "") || t;
 }
 export const keyOf = (title: string, year: string | number | null | undefined): string =>
   `${norm(title)}|${String(year ?? "").trim()}`;
@@ -153,15 +150,15 @@ export function parseRSS(xml: string, reviews = true): DiaryEntry[] {
     if (end < 0) break;
     const it = xml.slice(at + 6, end);
     if (!/^letterboxd-(watch|review)-/.test(tag(it, "guid")) || it.includes("<tmdb:tvId>")) continue;
-    const title = tag(it, "letterboxd:filmTitle"), year = tag(it, "letterboxd:filmYear");
+    const title = tag(it, "letterboxd:filmTitle"), year = tag(it, "letterboxd:filmYear"), tmdb = tag(it, "tmdb:movieId") || null;
     if (!title) continue;
     out.push({
-      key: keyOf(title, year), title, year,
+      key: tmdb ? `tmdb:${tmdb}` : keyOf(title, year), title, year, // by name, "Father" and "The Father", both from 2020, would be one film
       rating: num(tag(it, "letterboxd:memberRating")),
       liked: /yes/i.test(tag(it, "letterboxd:memberLike")),
       rewatch: /yes/i.test(tag(it, "letterboxd:rewatch")),
       watched: tag(it, "letterboxd:watchedDate") || null,
-      tmdb: tag(it, "tmdb:movieId") || null,
+      tmdb,
       link: tag(it, "link"),
       review: reviews ? strip(tag(it, "description")) : "",
     });

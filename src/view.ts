@@ -1,8 +1,7 @@
 // Everything the page shows, as HTML text. Nothing here touches the browser, so the tests can read what a visitor sees.
 // Names and film titles come from strangers' feeds and from the address bar: every one of them goes through esc().
-import { bestPair, confidenceWords, films, leaders, mostShared, ranked, remark, rows, stars, titlesOf, venn, type Match, type Person } from "./lib/match";
-
-export interface Skipped { name: string; why: string }
+import type { Skipped } from "./lib/link";
+import { bestPair, confidenceWords, films, leaders, mostShared, ranked, rankOf, remark, rows, stars, titlesOf, venn, type Match, type Person } from "./lib/match";
 
 export const esc = (s: string) => s.replace(/[&<>"']/g, ch => `&#${ch.charCodeAt(0)};`);
 
@@ -22,7 +21,7 @@ function vennHtml(m: Match): string {
 }
 
 function cardHtml(m: Match, rank: number, alone: boolean, title: (key: string) => string): string {
-  const { c } = m, me = esc(m.me.name), them = esc(m.friend.name);
+  const { c, score } = m, me = esc(m.me.name), them = esc(m.friend.name);
   const lines = rows(c).map(r => {
     const what = r.keys.slice(0, 4).map(k => esc(title(k))).join(", ");
     return `<li><b>${r.label}</b> ${what}${r.fight ? `: ${me} ${starsHtml(r.fight.me)}, ${them} ${starsHtml(r.fight.them)}` : ""}</li>`;
@@ -30,11 +29,11 @@ function cardHtml(m: Match, rank: number, alone: boolean, title: (key: string) =
   const note = remark(m);
   if (note) lines.push(`<li>${esc(note)}</li>`);
   return `<article class="card">
-    <h2>${alone || c.score == null ? "" : `<span class="rank">#${rank}</span> `}${me} <span class="x">×</span> <a href="https://letterboxd.com/${them}/" target="_blank" rel="noopener">${them}</a></h2>
-    <div class="duel">${vennHtml(m)}${c.score == null ? "" : `<p class="score" data-conf="${c.confidence}">${c.score}<small>%</small></p>`}</div>
-    <p class="meta">${films(m.seenBoth)} in both diaries · ${c.overlap} rated by both · ${confidenceWords(c)}</p>
+    <h2>${alone || score == null ? "" : `<span class="rank">#${rank}</span> `}${me} <span class="x">×</span> <a href="https://letterboxd.com/${them}/" target="_blank" rel="noopener">${them}</a></h2>
+    <div class="duel">${vennHtml(m)}${score == null ? "" : `<p class="score" data-conf="${c.confidence}">${score}<small>%</small></p>`}</div>
+    <p class="meta">${films(m.seenBoth)} in both diaries · ${c.overlap} rated by both${score == null ? "" : ` · ${confidenceWords(c)}`}</p>
     <ul>${lines.join("")}</ul>
-    <p class="acts">${c.score == null ? "" : `<button type="button" class="save" data-friend="${them}" aria-label="Save share image, ${me} × ${them}">Save share image</button>`}<button type="button" class="copy" data-friend="${them}" aria-label="Copy link, ${me} × ${them}">Copy link</button></p>
+    <p class="acts">${score == null ? "" : `<button type="button" class="save" data-friend="${them}" aria-label="Save share image, ${me} × ${them}">Save share image</button>`}<button type="button" class="copy" data-friend="${them}" aria-label="Copy link, ${me} × ${them}">Copy link</button></p>
   </article>`;
 }
 
@@ -50,7 +49,7 @@ function groupHtml(me: Person, friends: Person[], title: (key: string) => string
   const everyone = [me, ...friends], pair = bestPair(friends), same = mostShared(everyone);
   if (!pair && !same.length) return "";
   return `<article class="card group"><h2>The group</h2>
-    ${pair ? `<p>Best match without ${esc(me.name)}: <b>${esc(pair.me.name)}</b> × <b>${esc(pair.friend.name)}</b> at ${pair.c.score}%.</p>` : ""}
+    ${pair ? `<p>Best match without ${esc(me.name)}: <b>${esc(pair.me.name)}</b> × <b>${esc(pair.friend.name)}</b> at ${pair.score}%.</p>` : ""}
     ${same.length ? `<p>Most-shared recent films: ${same.map(f => `${esc(title(f.key))} <span class="n">${f.count}/${everyone.length}</span>`).join(", ")}</p>` : ""}
   </article>`;
 }
@@ -68,7 +67,7 @@ export function resultsHtml(me: Person, matches: Match[], skipped: Skipped[], gu
   const first = leaders(matches).map(m => m.friend.name);
   return [
     guess && first.length ? `<p class="reveal">${revealHtml(guess, first)}</p>` : "",
-    ...ranked(matches).map((m, i) => cardHtml(m, i + 1, matches.length === 1, title)),
+    ...ranked(matches).map(m => cardHtml(m, rankOf(m, matches), matches.length === 1, title)),
     groupHtml(me, friends, title),
     matches.length > 1 ? `<p class="acts"><button type="button" class="copy">Copy link to all of this</button></p>` : "",
     skipped.length ? `<p class="warn">Skipped: ${esc(skippedText(skipped))}.</p>` : "",

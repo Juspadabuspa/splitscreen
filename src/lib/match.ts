@@ -9,6 +9,7 @@ export interface Match {
   me: Person;
   friend: Person;
   c: Compatibility;
+  score: number | null; // the one to show. null when it would rest on nothing: no film rated by both, or someone who gives everything the same stars
   seenMe: number;    // films logged, rated or not
   seenThem: number;
   seenBoth: number;
@@ -18,9 +19,9 @@ const seen = (p: Person) => new Set(p.films.map(f => f.key));
 const ratings = (p: Person) => p.films.flatMap(f => f.rating ?? []);
 
 export function compare(me: Person, friend: Person): Match {
-  const mine = seen(me), theirs = seen(friend);
+  const mine = seen(me), theirs = seen(friend), c = compatibility(me.films, friend.films);
   return {
-    me, friend, c: compatibility(me.films, friend.films),
+    me, friend, c, score: c.flat ? null : c.score,
     seenMe: mine.size, seenThem: theirs.size, seenBoth: [...theirs].filter(k => mine.has(k)).length,
   };
 }
@@ -81,21 +82,22 @@ export function venn(m: Pick<Match, "seenMe" | "seenThem" | "seenBoth">, R: numb
 }
 
 // ---------- the group
-// A score that rests on something. One person giving everything the same stars makes 50% by default, which isn't a match.
-export const scored = (matches: Match[]) => matches.filter(m => m.c.score != null && !m.c.flat);
+export const scored = (matches: Match[]) => matches.filter(m => m.score != null);
 
-// Everyone who is tied for first. Empty when no score rests on anything.
+// Everyone who is tied for first. Empty when nobody has a score.
 export function leaders(matches: Match[]): Match[] {
-  const best = Math.max(-1, ...scored(matches).map(m => m.c.score!));
-  return scored(matches).filter(m => m.c.score === best);
+  const best = Math.max(-1, ...scored(matches).map(m => m.score!));
+  return scored(matches).filter(m => m.score === best);
 }
 
-export const ranked = (matches: Match[]) => [...matches].sort((x, y) => (y.c.score ?? -1) - (x.c.score ?? -1));
+// Best first, those without a score last. Two people with the same score have the same rank.
+export const ranked = (matches: Match[]) => [...matches].sort((x, y) => (y.score ?? -1) - (x.score ?? -1));
+export const rankOf = (m: Match, matches: Match[]) => 1 + scored(matches).filter(x => x.score! > m.score!).length;
 
 // The friends who match each other best, leaving "me" out. Needs three shared ratings and a score above 50, or it isn't a match.
 export function bestPair(friends: Person[]): Match | null {
   const pairs = friends.flatMap((a, i) => friends.slice(i + 1).map(b => compare(a, b)));
-  return ranked(pairs.filter(p => p.c.overlap >= 3 && p.c.score! > 50))[0] ?? null;
+  return ranked(pairs.filter(p => p.c.overlap >= 3 && p.score! > 50))[0] ?? null;
 }
 
 export function mostShared(people: Person[]): { key: string; count: number }[] {
