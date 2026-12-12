@@ -1,119 +1,93 @@
 // The share card: a 1200×675 PNG (X shows 16:9 images full width), drawn on a canvas in the browser. Nothing is uploaded.
-import type { Compatibility } from "./lib/score";
+import { confidenceWords, films, rows, stars, venn, type Match } from "./lib/match";
 
-export interface CardData {
-  me: string;
-  them: string;
-  c: Compatibility;
-  seenMe: number;
-  seenThem: number;
-  seenBoth: number;
-  title: (key: string) => string;
-  host?: string;          // footer address; defaults to this site
-  guess?: string | null;   // "I guessed X" on the top match, when they guessed someone else
-}
-
-const W = 1200, H = 675;
-const C = { bg: "#0b1512", panel: "#12211c", line: "#1f3a31", ink: "#e8efe9", dim: "#8fa89c", a: "#2f9e77", b: "#d9a441", accent: "#3ccf95" };
+const W = 1200, H = 675, EDGE = 64;
+const C = { bg: "#0b1512", line: "#1f3a31", ink: "#e8efe9", dim: "#8fa89c", a: "#2f9e77", b: "#d9a441", accent: "#3ccf95" };
 const FONT = `system-ui, -apple-system, "Segoe UI", sans-serif`;
-const stars = (r: number) => "★".repeat(Math.floor(r)) + (r % 1 ? "½" : "");
 
+// Shortens text with "…" until it fits. Cuts between whole characters, so an emoji is never split in half.
 function fit(ctx: CanvasRenderingContext2D, text: string, max: number): string {
   if (ctx.measureText(text).width <= max) return text;
-  let t = text;
-  while (t.length > 1 && ctx.measureText(t + "…").width > max) t = t.slice(0, -1);
-  return t + "…";
+  const chars = [...text];
+  while (chars.length > 1 && ctx.measureText(chars.join("") + "…").width > max) chars.pop();
+  return chars.join("").trimEnd() + "…";
 }
 
-export function drawCard(d: CardData): HTMLCanvasElement {
+// guess: who the visitor thought would win, when they were wrong about it.
+export function drawCard(m: Match, title: (key: string) => string, guess: string | null): HTMLCanvasElement {
   const cv = document.createElement("canvas");
   cv.width = W; cv.height = H;
   const ctx = cv.getContext("2d")!;
+  const style = (font: string, fill: string, align: CanvasTextAlign = "left") => { ctx.font = `${font} ${FONT}`; ctx.fillStyle = fill; ctx.textAlign = align; };
+  const width = (text: string) => ctx.measureText(text).width;
   ctx.fillStyle = C.bg; ctx.fillRect(0, 0, W, H);
 
-  // header
-  ctx.fillStyle = C.dim; ctx.font = `600 26px ${FONT}`; ctx.textBaseline = "alphabetic";
-  ctx.fillText("SPLITSCREEN", 64, 78);
-  ctx.font = `700 46px ${FONT}`;
-  ctx.fillStyle = C.ink;
-  const meText = fit(ctx, d.me, 480), meW = ctx.measureText(meText).width, xW = ctx.measureText(" × ").width;
-  ctx.fillText(meText, 64, 140);
-  ctx.fillStyle = C.dim; ctx.fillText(" × ", 64 + meW, 140);
-  ctx.fillStyle = C.b; ctx.fillText(fit(ctx, d.them, W - 128 - meW - xW), 64 + meW + xW, 140);
+  // header: the two names share the line, and a long one gives way
+  style("600 26px", C.dim); ctx.fillText("SPLITSCREEN", EDGE, 78);
+  style("700 46px", C.ink);
+  const x = width(" × "), space = W - 2 * EDGE - x, them = width(m.friend.name);
+  const me = fit(ctx, m.me.name, Math.max(space / 2, space - them)), meW = width(me);
+  ctx.fillText(me, EDGE, 140);
+  ctx.fillStyle = C.dim; ctx.fillText(" × ", EDGE + meW, 140);
+  ctx.fillStyle = C.b; ctx.fillText(fit(ctx, m.friend.name, space - meW), EDGE + meW + x, 140);
+  if (guess) {
+    style("600 26px", C.b);
+    ctx.fillText(`I guessed ${fit(ctx, guess, 480 - width("I guessed . Wrong."))}. Wrong.`, EDGE, 190);
+  }
 
   // venn
-  const nA = Math.max(1, d.seenMe), nB = Math.max(1, d.seenThem);
-  let rA = Math.sqrt(nA), rB = Math.sqrt(nB);
-  const k = 120 / Math.max(rA, rB); rA *= k; rB *= k;
-  const share = d.seenBoth / Math.min(nA, nB);
-  const dist = Math.max(Math.abs(rA - rB) + 4, (rA + rB) * (1 - share * 0.85));
-  const cx = 300, cy = 340;
-  const ax = cx - dist / 2, bx = cx + dist / 2;
-  ctx.globalAlpha = 0.5; ctx.fillStyle = C.a; ctx.beginPath(); ctx.arc(ax, cy, rA, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 0.4; ctx.fillStyle = C.b; ctx.beginPath(); ctx.arc(bx, cy, rB, 0, Math.PI * 2); ctx.fill();
-  ctx.globalAlpha = 1; ctx.lineWidth = 2;
-  ctx.strokeStyle = C.a; ctx.beginPath(); ctx.arc(ax, cy, rA, 0, Math.PI * 2); ctx.stroke();
-  ctx.strokeStyle = C.b; ctx.beginPath(); ctx.arc(bx, cy, rB, 0, Math.PI * 2); ctx.stroke();
-  ctx.textAlign = "center"; ctx.fillStyle = C.ink; ctx.font = `800 40px ${FONT}`;
-  ctx.fillText(String(d.seenBoth), (ax + rA + bx - rB) / 2, cy + 14);
-  ctx.font = `500 24px ${FONT}`; ctx.fillStyle = C.dim;
-  ctx.fillText(String(nA - d.seenBoth), ax - rA * 0.5, cy + 8);
-  ctx.fillText(String(nB - d.seenBoth), bx + rB * 0.5, cy + 8);
-  ctx.fillText("films in both diaries", cx, cy + Math.max(rA, rB) + 40);
+  const R = 120, cx = 300, cy = 345, v = venn(m, R);
+  for (const [c, colour, alpha] of [[v.a, C.a, 0.5], [v.b, C.b, 0.4]] as const) {
+    ctx.beginPath(); ctx.arc(cx + c.x, cy, c.r, 0, Math.PI * 2);
+    ctx.globalAlpha = alpha; ctx.fillStyle = colour; ctx.fill();
+    ctx.globalAlpha = 1; ctx.strokeStyle = colour; ctx.lineWidth = 2; ctx.stroke();
+  }
+  style("800 40px", C.ink, "center"); ctx.fillText(String(v.both.n), cx + v.both.x, cy + 14);
+  style("500 24px", C.dim, "center");
+  ctx.fillText(String(v.onlyMe.n), cx + v.onlyMe.x, cy + 8);
+  ctx.fillText(String(v.onlyThem.n), cx + v.onlyThem.x, cy + 8);
+  ctx.fillText(`${films(m.seenBoth)} in both diaries`, cx, cy + R + 40);
 
   // score
-  ctx.textAlign = "right";
-  const score = d.c.score == null ? "?" : String(d.c.score);
-  ctx.fillStyle = C.ink; ctx.font = `800 190px ${FONT}`;
-  const pctW = 70;
-  ctx.fillText(score, W - 64 - pctW, 330);
-  ctx.fillStyle = C.dim; ctx.font = `700 70px ${FONT}`;
-  if (score !== "?") ctx.fillText("%", W - 64, 330);
-  ctx.font = `500 24px ${FONT}`;
-  const conf = { none: "no shared ratings", low: "low confidence", medium: "medium confidence", high: "high confidence" }[d.c.confidence];
-  ctx.fillText(`${d.c.overlap} films rated by both · ${conf}`, W - 64, 372);
+  if (m.c.score != null) {
+    style("800 190px", C.ink, "right"); ctx.fillText(String(m.c.score), W - EDGE - 70, 330);
+    style("700 70px", C.dim, "right"); ctx.fillText("%", W - EDGE, 330);
+  }
+  style("500 24px", C.dim, "right");
+  ctx.fillText(`${films(m.c.overlap)} rated by both · ${confidenceWords(m.c)}`, W - EDGE, 372);
 
-  // rows
-  ctx.textAlign = "left";
-  const rows: [string, string][] = [];
-  const names = (ks: string[]) => ks.slice(0, 3).map(d.title).join(", ");
-  if (d.c.lovedTogether.length) rows.push(["Both loved", names(d.c.lovedTogether)]);
-  if (d.c.hatedTogether.length) rows.push(["Both hated", names(d.c.hatedTogether)]);
-  if (d.c.biggestFight) {
-    const f = d.c.biggestFight;
-    rows.push(["Biggest fight", `${d.title(f.key)}: ${stars(f.a)} vs ${stars(f.b)}`]);
-  }
+  // named films. A long title gives way to the stars, which are the point of a fight.
   let y = 425;
-  const x0 = 600, maxW = W - 64 - x0;
-  for (const [label, text] of rows.slice(0, 3)) {
-    ctx.fillStyle = C.accent; ctx.font = `700 22px ${FONT}`; ctx.fillText(label.toUpperCase(), x0, y);
-    ctx.fillStyle = C.ink; ctx.font = `500 28px ${FONT}`; ctx.fillText(fit(ctx, text, maxW), x0, y + 32);
+  const left = 600, room = W - EDGE - left;
+  for (const r of rows(m.c)) {
+    style("700 22px", C.accent); ctx.fillText(r.label.toUpperCase(), left, y);
+    style("500 28px", C.ink);
+    const end = r.fight ? `: ${stars(r.fight.me)} vs ${stars(r.fight.them)}` : "";
+    ctx.fillText(fit(ctx, r.keys.slice(0, 3).map(title).join(", "), room - width(end)) + end, left, y + 32);
     y += 66;
-  }
-  if (d.guess) {
-    ctx.fillStyle = C.b; ctx.font = `600 26px ${FONT}`;
-    ctx.fillText(fit(ctx, `I guessed ${d.guess}. Wrong.`, 480), 64, 200);
   }
 
   // footer
   ctx.fillStyle = C.line; ctx.fillRect(0, H - 64, W, 64);
-  ctx.fillStyle = C.ink; ctx.font = `700 26px ${FONT}`;
-  ctx.fillText("QT with yours", 64, H - 23);
-  ctx.textAlign = "right"; ctx.fillStyle = C.dim; ctx.font = `500 22px ${FONT}`;
-  ctx.fillText(d.host ?? location.host, W - 64, H - 25);
+  style("700 26px", C.ink); ctx.fillText("QT with yours", EDGE, H - 23);
+  style("500 22px", C.dim, "right"); ctx.fillText(location.host, W - EDGE, H - 25);
   return cv;
 }
 
 const toBlob = (cv: HTMLCanvasElement) => new Promise<Blob>((ok, no) => cv.toBlob(b => (b ? ok(b) : no(new Error("no image"))), "image/png"));
 
 // Phone: the native share sheet with the image attached. Desktop: download it.
-export async function shareCard(d: CardData): Promise<"shared" | "saved"> {
-  const blob = await toBlob(drawCard(d));
-  const file = new File([blob], `splitscreen-${d.me}-${d.them}.png`, { type: "image/png" });
-  const text = `${d.me} × ${d.them}: ${d.c.score ?? "?"}% film taste overlap. QT with yours`;
+export async function shareCard(m: Match, title: (key: string) => string, guess: string | null): Promise<"shared" | "saved" | "cancelled"> {
+  const blob = await toBlob(drawCard(m, title, guess)), me = m.me.name, them = m.friend.name;
+  const file = new File([blob], `splitscreen-${me}-${them}.png`, { type: "image/png" });
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (nav.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
-    try { await navigator.share({ files: [file], text, url: location.href }); return "shared"; } catch { /* cancelled: fall through */ }
+    try {
+      await navigator.share({ files: [file], text: `${me} × ${them}: ${m.c.score}% film taste overlap. QT with yours`, url: location.href });
+      return "shared";
+    } catch (e) {
+      if (e instanceof DOMException && e.name === "AbortError") return "cancelled"; // they closed the sheet: do nothing
+    } // anything else: fall back to a download
   }
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob); a.download = file.name; a.click();

@@ -22,14 +22,20 @@ export interface LibraryFilm {
   logs: number; rewatch: boolean; review: string; tags: string[];
 }
 
+// Letters and digits of every script are kept: films without a Latin title ("花樣年華") must not all collapse into one key.
 export function norm(title: string): string {
-  return String(title).normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase()
-    .replace(/&/g, "and").replace(/[^a-z0-9]+/g, " ").trim().replace(/^(the|a|an) /, "");
+  const t = String(title).trim();
+  return t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/&/g, "and").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim().replace(/^(the|a|an) /, "") || t;
 }
 export const keyOf = (title: string, year: string | number | null | undefined): string =>
   `${norm(title)}|${String(year ?? "").trim()}`;
 
 export const validUsername = (u: string): boolean => /^[A-Za-z0-9_]{2,40}$/.test(u);
+
+// What people paste: "@name", "letterboxd.com/name/films/", a stray space. Returns the bare name (which may still be invalid).
+export const cleanUsername = (text: string): string =>
+  text.trim().replace(/^(https?:\/\/)?(www\.)?letterboxd\.com\//i, "").replace(/^@/, "").replace(/[/?#].*$/, "");
 
 const num = (s: string | null | undefined): number | null => (s === "" || s == null || isNaN(+s) ? null : +s);
 
@@ -117,9 +123,10 @@ export function libraryFromExport(files: Record<string, string>) {
 
 // ---------- RSS → diary entries
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const char = (code: number) => (code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ""); // a review can hold any number
 const decode = (s: string) => String(s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
   .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => e[0] === "#"
-    ? String.fromCodePoint(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1))
+    ? char(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1))
     : (ENT[e] ?? m));
 const tag = (xml: string, name: string) => { const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`)); return m ? decode(m[1]!).trim() : ""; };
 const strip = (html: string) => decode(html).replace(/<p>\s*<img[^>]*>\s*<\/p>/g, "").replace(/<p>\s*Watched on [^<]*<\/p>/g, "")

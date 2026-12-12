@@ -1,0 +1,94 @@
+// What a visitor reads: empty states, ties, hostile text. All diaries here are made up.
+import { describe, expect, test } from "vitest";
+import { cleanUsername, keyOf, parseRSS, validUsername } from "../src/lib/letterboxd";
+import { compare, venn, type Film, type Person } from "../src/lib/match";
+import { resultsHtml, skippedText } from "../src/view";
+
+const film = (title: string, rating: number | null, liked = false, year = "2023"): Film => ({ key: keyOf(title, year), title, year, rating, liked });
+const person = (name: string, ...films: Film[]): Person => ({ name, films });
+const text = (html: string) => html.replace(/<\/?(b|span|small|a)\b[^>]*>/g, "").replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/\s+/g, " ");
+const page = (me: Person, friends: Person[], guess: string | null = null) => resultsHtml(me, friends.map(f => compare(me, f)), [], guess);
+
+describe("the results page", () => {
+  test("strangers' text can't become part of the page", () => {
+    const nasty = `<img src=x onerror="alert(1)">`, me = person("demo_ana", film(nasty, 5), film(`"><script>alert(1)</script>`, 5));
+    const html = resultsHtml(me, [compare(me, person("demo_ben", film(nasty, 0.5), film(`"><script>alert(1)</script>`, 5)))], [{ name: nasty, why: "not a username" }], null);
+    expect(html).not.toMatch(/<img|<script/);
+    expect(html).toContain("&#60;img src=x onerror=&#34;alert(1)&#34;&#62;");
+  });
+
+  test("the same middling stars for everything isn't reported as nothing in common", () => {
+    const flat = (name: string) => person(name, ...["A", "B", "C"].map(t => film(t, 3)));
+    const t = text(page(flat("demo_ana"), [flat("demo_ben")]));
+    expect(t).toContain("3 films in both diaries · 3 rated by both");
+    expect(t).toContain("Same stars for every film both rated: none loved, none hated.");
+    expect(t).not.toContain("No films in common");
+  });
+
+  test("says which of the reasons it is when there's no score", () => {
+    const rated = person("demo_ana", film("A", 4)), unrated = person("demo_ben", film("A", null)), other = person("demo_cleo", film("B", 4));
+    const half = person("demo_dee", film("A", null), film("B", 2));
+    expect(text(page(rated, [unrated]))).toContain("demo_ben hasn't rated any films in this diary");
+    expect(text(page(rated, [other]))).toContain("No films in common in their recent diaries yet.");
+    expect(text(page(rated, [half]))).toContain("Some films in common, but none that both of them rated.");
+    expect(page(rated, [other])).not.toContain("Save share image");
+  });
+
+  test("a small gap isn't called a fight", () => {
+    const gap = (r: number) => text(page(person("demo_ana", film("A", 3.5), film("B", 3)), [person("demo_ben", film("A", r), film("B", 3))]));
+    expect(gap(3)).toContain("Closest thing to a fight A (2023): demo_ana ★★★½, demo_ben ★★★");
+    expect(gap(1)).toContain("Biggest fight A (2023)");
+  });
+
+  test("the guess: right, wrong, tied, or nothing to guess", () => {
+    const me = person("demo_ana", film("A", 5), film("B", 1), film("C", 3));
+    const twin = (name: string) => person(name, film("A", 5), film("B", 1), film("C", 3));
+    const opposite = person("demo_dee", film("A", 1), film("B", 5), film("C", 3)), stranger = person("demo_eli", film("Z", 5));
+    expect(text(page(me, [twin("demo_ben"), opposite], "demo_ben"))).toContain("You guessed demo_ben. You were right.");
+    expect(text(page(me, [twin("demo_ben"), opposite], "demo_dee"))).toContain("You guessed demo_dee. It's demo_ben.");
+    expect(text(page(me, [twin("demo_ben"), twin("demo_cleo"), opposite], "demo_cleo"))).toContain("You were right, tied with demo_ben.");
+    expect(text(page(me, [twin("demo_ben"), twin("demo_cleo"), opposite], "demo_dee"))).toContain("It's a tie: demo_ben and demo_cleo.");
+    expect(page(me, [stranger], "demo_eli")).not.toContain("You guessed");
+  });
+
+  test("two friends who disagree aren't called a match", () => {
+    const films = [film("A", 5), film("B", 1), film("C", 3)], me = person("demo_ana", ...films), ben = person("demo_ben", ...films), cleo = person("demo_cleo", ...films);
+    expect(text(page(me, [ben, cleo]))).toContain("Best match without demo_ana: demo_ben × demo_cleo at");
+    expect(text(page(me, [ben, person("demo_dee", film("A", 1), film("B", 5), film("C", 3))]))).not.toContain("Best match without");
+  });
+
+  test("a link stuffed with junk names can't fill the page", () => {
+    const t = skippedText(Array.from({ length: 50 }, (_, i) => ({ name: `junk${i}`, why: "not a username" })));
+    expect(t).toContain("and 42 more");
+    expect(t.length).toBeLessThan(300);
+  });
+});
+
+describe("the circles", () => {
+  const all = [[50, 50, 0], [50, 50, 50], [50, 50, 12], [50, 1, 0], [50, 1, 1], [1, 50, 1], [50, 5, 4], [0, 50, 0], [0, 0, 0], [49, 50, 49], [30, 12, 12]] as const;
+  test.each(all)("%i and %i films, %i shared: true numbers, apart from each other, inside the drawing", (seenMe, seenThem, seenBoth) => {
+    const v = venn({ seenMe, seenThem, seenBoth }, 60);
+    expect([v.onlyMe.n, v.both.n, v.onlyThem.n]).toEqual([seenMe - seenBoth, seenBoth, seenThem - seenBoth]);
+    expect(v.both.x - v.onlyMe.x).toBeGreaterThan(17);   // two digits are about 16 wide
+    expect(v.onlyThem.x - v.both.x).toBeGreaterThan(17);
+    expect(v.onlyMe.x).toBeGreaterThan(-122);            // the drawing is 260 wide
+    expect(v.onlyThem.x).toBeLessThan(122);
+  });
+});
+
+describe("usernames and film names", () => {
+  test("accepts what people paste", () => {
+    for (const s of ["demo_ana", " demo_ana ", "@demo_ana", "letterboxd.com/demo_ana", "https://letterboxd.com/demo_ana/", "https://www.letterboxd.com/demo_ana/films/diary/?x=1"]) expect(cleanUsername(s)).toBe("demo_ana");
+    for (const s of ["jo-hn", "https://boxd.it/abc1", "<b>", "a", ""]) expect(validUsername(cleanUsername(s))).toBe(false);
+  });
+
+  test("films without a Latin title stay different films", () => {
+    expect(keyOf("花樣年華", 2000)).not.toBe(keyOf("さよなら", 2000));
+    expect(keyOf("?", 2011)).not.toBe(keyOf("!", 2011));
+  });
+
+  test("an impossible character code in a review doesn't lose the diary", () => {
+    const xml = `<rss><channel><item><guid>letterboxd-review-1</guid><letterboxd:filmTitle>Perfect Days</letterboxd:filmTitle><letterboxd:filmYear>2023</letterboxd:filmYear><description><![CDATA[<p>&amp;#99999999; wow</p>]]></description></item></channel></rss>`;
+    expect(parseRSS(xml)[0]!.review).toBe("wow");
+  });
+});

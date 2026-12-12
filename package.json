@@ -8,6 +8,7 @@
     "build": "npm run typecheck && vite build",
     "test": "vitest run",
     "worker": "wrangler dev --port 8823 --ip 127.0.0.1",
+    "demo": "vite build && node tools/demo.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p worker"
   },
   "devDependencies": {
