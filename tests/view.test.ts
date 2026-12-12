@@ -17,12 +17,20 @@ describe("the results page", () => {
     expect(html).toContain("&#60;img src=x onerror=&#34;alert(1)&#34;&#62;");
   });
 
-  test("the same middling stars for everything isn't reported as nothing in common", () => {
-    const flat = (name: string) => person(name, ...["A", "B", "C"].map(t => film(t, 3)));
-    const t = text(page(flat("demo_ana"), [flat("demo_ben")]));
+  test("the same middling stars isn't reported as nothing in common", () => {
+    const threes = ["A", "B", "C"].map(t => film(t, 3)), ana = person("demo_ana", ...threes, film("D", 5)), ben = person("demo_ben", ...threes, film("E", 1));
+    const t = text(page(ana, [ben]));
     expect(t).toContain("3 films in both diaries · 3 rated by both");
     expect(t).toContain("Same stars for every film both rated: none loved, none hated.");
     expect(t).not.toContain("No films in common");
+  });
+
+  test("someone who gives everything the same stars is named, and never wins the guess", () => {
+    const me = person("demo_ana", film("A", 5), film("B", 1), film("C", 3)), flat = person("demo_flat", film("A", 3.5), film("B", 3.5), film("C", 3.5));
+    const opposite = person("demo_dee", film("A", 1), film("B", 5), film("C", 3));
+    const t = text(page(me, [flat, opposite], "demo_dee"));
+    expect(t).toContain("demo_flat gives every film the same stars, so 50% only means we can't tell.");
+    expect(t).toContain("You guessed demo_dee. You were right.");
   });
 
   test("says which of the reasons it is when there's no score", () => {

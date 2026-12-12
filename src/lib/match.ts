@@ -15,7 +15,7 @@ export interface Match {
 }
 
 const seen = (p: Person) => new Set(p.films.map(f => f.key));
-const hasRatings = (p: Person) => p.films.some(f => f.rating != null);
+const ratings = (p: Person) => p.films.flatMap(f => f.rating ?? []);
 
 export function compare(me: Person, friend: Person): Match {
   const mine = seen(me), theirs = seen(friend);
@@ -48,9 +48,12 @@ export function rows(c: Compatibility): Row[] {
   return out;
 }
 
-// What to say when there are no such lines.
-export function whyNothing(m: Match): string {
-  for (const p of [m.me, m.friend]) if (!hasRatings(p)) return `${p.name} hasn't rated any films in this diary, so there is nothing to score.`;
+// What to say when the score is a shrug, or when there are no films to name.
+export function remark(m: Match): string | null {
+  const both = [m.me, m.friend], silent = both.find(p => !ratings(p).length), flat = both.find(p => new Set(ratings(p)).size === 1);
+  if (silent) return `${silent.name} hasn't rated any films in this diary, so there is nothing to score.`;
+  if (m.c.flat) return `${flat ? `${flat.name} gives every film the same stars` : "One of them rated these films exactly their own average"}, so 50% only means we can't tell.`;
+  if (rows(m.c).length) return null;
   if (m.c.overlap) return "Same stars for every film both rated: none loved, none hated.";
   if (m.seenBoth) return "Some films in common, but none that both of them rated.";
   return "No films in common in their recent diaries yet.";
@@ -78,10 +81,13 @@ export function venn(m: Pick<Match, "seenMe" | "seenThem" | "seenBoth">, R: numb
 }
 
 // ---------- the group
-// Everyone who is tied for first. Empty when nobody shares a rated film.
+// A score that rests on something. One person giving everything the same stars makes 50% by default, which isn't a match.
+export const scored = (matches: Match[]) => matches.filter(m => m.c.score != null && !m.c.flat);
+
+// Everyone who is tied for first. Empty when no score rests on anything.
 export function leaders(matches: Match[]): Match[] {
-  const best = Math.max(-1, ...matches.map(m => m.c.score ?? -1));
-  return best < 0 ? [] : matches.filter(m => m.c.score === best);
+  const best = Math.max(-1, ...scored(matches).map(m => m.c.score!));
+  return scored(matches).filter(m => m.c.score === best);
 }
 
 export const ranked = (matches: Match[]) => [...matches].sort((x, y) => (y.c.score ?? -1) - (x.c.score ?? -1));

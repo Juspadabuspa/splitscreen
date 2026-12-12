@@ -1,7 +1,7 @@
 // The page: your username + friends' usernames → one Venn per friend, ranked, plus the best-matched pair in the group.
 // This file does the browser work (form, network, clipboard, focus). view.ts decides what is shown.
 import { cleanUsername, parseRSS, validUsername } from "./lib/letterboxd";
-import { compare, leaders, titlesOf, type Match, type Person } from "./lib/match";
+import { compare, leaders, scored, titlesOf, type Match, type Person } from "./lib/match";
 import { guessHtml, resultsHtml, skippedText, type Skipped } from "./view";
 import { shareCard } from "./card";
 
@@ -110,8 +110,8 @@ async function run(meText: string, friendsText: string) {
   for (const f of friends) if (f.error) skipped.push({ name: f.name, why: f.error });
   const matches = friends.filter(f => !f.error).map(f => compare(mine!, f));
   say(matches.length ? "" : "None of those friends have a public diary we could read.");
-  const scored = matches.filter(m => m.c.score != null);
-  const guess = scored.length >= 2 ? await askGuess(me, scored.map(m => m.friend.name)) : null;
+  const options = scored(matches);
+  const guess = options.length >= 2 ? await askGuess(me, options.map(m => m.friend.name)) : null;
   if (turn !== latest) return;
   render(mine!, matches, skipped, guess);
 }

@@ -95,3 +95,29 @@ describe("compatibility()", () => {
     expect(Number.isFinite(r.score!)).toBe(true);
   });
 });
+
+// Added 12 Dec 2026, after ranking made-up people (score.trust.test.ts) showed what was wrong. The spec above is unchanged.
+describe("compatibility(), after the trust test", () => {
+  test("someone who gives every film the same stars tells us nothing: 50, low confidence, and it says so", () => {
+    const r = compatibility(user(Array(20).fill(3.5)), user(spread));
+    expect(r).toMatchObject({ score: 50, confidence: "low", flat: true });
+    expect(compatibility(user(spread), user(spread)).flat).toBe(false);
+  });
+
+  test("a heart on a middling film isn't love, and a heart on a bad one isn't hate", () => {
+    const film = (key: string, rating: number, liked: boolean): Rated => ({ key, rating, liked });
+    const a = [film("fine", 3, true), film("guilty-pleasure", 1.5, true), film("great", 4, false), film("awful", 1, false)];
+    const b = [film("fine", 3.5, true), film("guilty-pleasure", 2, true), film("great", 4.5, false), film("awful", 1.5, false)];
+    const r = compatibility(a, b);
+    expect(r.lovedTogether).toEqual(["great"]);
+    expect(r.hatedTogether).toEqual(["awful"]);
+  });
+
+  test("the most loved film comes first, and a film is never both loved and fought over", () => {
+    const list = (...r: number[]): Rated[] => r.map((rating, i) => ({ key: `f${i}`, rating }));
+    const r = compatibility(list(4, 5, 4, 3, 2), list(4.5, 5, 5, 2, 2));
+    expect(r.lovedTogether).toEqual(["f1", "f2", "f0"]);
+    expect(r.biggestFight).toEqual({ key: "f3", a: 3, b: 2 });
+    expect(compatibility(list(4, 5), list(5, 4)).biggestFight).toBeNull();
+  });
+});

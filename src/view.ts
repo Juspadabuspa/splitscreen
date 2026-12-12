@@ -1,6 +1,6 @@
 // Everything the page shows, as HTML text. Nothing here touches the browser, so the tests can read what a visitor sees.
 // Names and film titles come from strangers' feeds and from the address bar: every one of them goes through esc().
-import { bestPair, confidenceWords, films, leaders, mostShared, ranked, rows, stars, titlesOf, venn, whyNothing, type Match, type Person } from "./lib/match";
+import { bestPair, confidenceWords, films, leaders, mostShared, ranked, remark, rows, stars, titlesOf, venn, type Match, type Person } from "./lib/match";
 
 export interface Skipped { name: string; why: string }
 
@@ -27,7 +27,8 @@ function cardHtml(m: Match, rank: number, alone: boolean, title: (key: string) =
     const what = r.keys.slice(0, 4).map(k => esc(title(k))).join(", ");
     return `<li><b>${r.label}</b> ${what}${r.fight ? `: ${me} ${starsHtml(r.fight.me)}, ${them} ${starsHtml(r.fight.them)}` : ""}</li>`;
   });
-  if (!lines.length) lines.push(`<li>${esc(whyNothing(m))}</li>`);
+  const note = remark(m);
+  if (note) lines.push(`<li>${esc(note)}</li>`);
   return `<article class="card">
     <h2>${alone || c.score == null ? "" : `<span class="rank">#${rank}</span> `}${me} <span class="x">×</span> <a href="https://letterboxd.com/${them}/" target="_blank" rel="noopener">${them}</a></h2>
     <div class="duel">${vennHtml(m)}${c.score == null ? "" : `<p class="score" data-conf="${c.confidence}">${c.score}<small>%</small></p>`}</div>
