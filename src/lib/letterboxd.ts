@@ -22,11 +22,14 @@ export interface LibraryFilm {
   logs: number; rewatch: boolean; review: string; tags: string[];
 }
 
-// Letters and digits of every script are kept: films without a Latin title ("花樣年華") must not all collapse into one key.
+// Letters of every script are kept: films without a Latin title ("花樣年華") must not all collapse into one key. These ranges
+// are punctuation and spaces. \p{L} would say it more neatly, but setting that up was the slowest part of a link preview
+// (21 of 54 ms on a busy PC), and a Worker gets 10 ms per request.
+const PUNCTUATION = /[\x00-\x2f\x3a-\x60\x7b-\xbf\u2000-\u206f\u3000-\u303f]+/g;
 export function norm(title: string): string {
   const t = String(title).trim();
   return t.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/&/g, "and").replace(/[^\p{L}\p{M}\p{N}]+/gu, " ").trim().replace(/^(the|a|an) /, "") || t;
+    .replace(/&/g, "and").replace(PUNCTUATION, " ").trim().replace(/^(the|a|an) /, "") || t;
 }
 export const keyOf = (title: string, year: string | number | null | undefined): string =>
   `${norm(title)}|${String(year ?? "").trim()}`;
@@ -122,22 +125,34 @@ export function libraryFromExport(files: Record<string, string>) {
 }
 
 // ---------- RSS → diary entries
+// Plain searching where possible, not patterns: the Worker reads feeds too, and has 10 ms of computing time per request.
 const ENT: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
 const char = (code: number) => (code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : ""); // a review can hold any number
-const decode = (s: string) => String(s).replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+const decode = (s: string) => !s.includes("&") && !s.includes("<![CDATA[") ? s : s.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
   .replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (m, e: string) => e[0] === "#"
     ? char(e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : +e.slice(1))
     : (ENT[e] ?? m));
-const tag = (xml: string, name: string) => { const m = xml.match(new RegExp(`<${name}(?:\\s[^>]*)?>([\\s\\S]*?)</${name}>`)); return m ? decode(m[1]!).trim() : ""; };
 const strip = (html: string) => decode(html).replace(/<p>\s*<img[^>]*>\s*<\/p>/g, "").replace(/<p>\s*Watched on [^<]*<\/p>/g, "")
   .replace(/<br\s*\/?>/g, "\n").replace(/<\/p>\s*<p>/g, "\n\n").replace(/<[^>]+>/g, "").trim();
 
-export function parseRSS(xml: string): DiaryEntry[] {
+// What's inside the first <name> or <name with="attributes">. "" when there is none.
+function tag(xml: string, name: string): string {
+  let i = xml.indexOf(`<${name}`);
+  while (i >= 0 && !/[\s>]/.test(xml[i + name.length + 1] ?? "")) i = xml.indexOf(`<${name}`, i + 1); // <linked> isn't <link>
+  if (i < 0) return "";
+  const start = xml.indexOf(">", i) + 1, end = xml.indexOf(`</${name}>`, start);
+  return start > 0 && end >= 0 ? decode(xml.slice(start, end)).trim() : "";
+}
+
+// reviews: false leaves the review text out, for callers that only compare ratings.
+export function parseRSS(xml: string, reviews = true): DiaryEntry[] {
   if (!/<rss[\s>]/.test(xml)) throw new Error("That doesn't look like a Letterboxd feed. Is the username right?");
   const out: DiaryEntry[] = [];
-  for (const m of xml.matchAll(/<item>([\s\S]*?)<\/item>/g)) {
-    const it = m[1]!, guid = tag(it, "guid");
-    if (!/^letterboxd-(watch|review)-/.test(guid) || /<tmdb:tvId>/.test(it)) continue;
+  for (let at = xml.indexOf("<item>"), end = 0; at >= 0; at = xml.indexOf("<item>", end)) {
+    end = xml.indexOf("</item>", at);
+    if (end < 0) break;
+    const it = xml.slice(at + 6, end);
+    if (!/^letterboxd-(watch|review)-/.test(tag(it, "guid")) || it.includes("<tmdb:tvId>")) continue;
     const title = tag(it, "letterboxd:filmTitle"), year = tag(it, "letterboxd:filmYear");
     if (!title) continue;
     out.push({
@@ -148,7 +163,7 @@ export function parseRSS(xml: string): DiaryEntry[] {
       watched: tag(it, "letterboxd:watchedDate") || null,
       tmdb: tag(it, "tmdb:movieId") || null,
       link: tag(it, "link"),
-      review: strip(tag(it, "description")),
+      review: reviews ? strip(tag(it, "description")) : "",
     });
   }
   return out;

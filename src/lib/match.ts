@@ -39,7 +39,7 @@ export const confidenceWords = (c: Compatibility) =>
 
 // The lines about named films, in order. One star apart isn't a fight, so a small gap says so.
 export interface Row { label: string; keys: string[]; fight?: { me: number; them: number } }
-const FIGHT = 1.5;
+export const FIGHT = 1.5;
 export function rows(c: Compatibility): Row[] {
   const out: Row[] = [], f = c.biggestFight;
   if (c.lovedTogether.length) out.push({ label: "Both loved", keys: c.lovedTogether });
@@ -52,7 +52,7 @@ export function rows(c: Compatibility): Row[] {
 export function remark(m: Match): string | null {
   const both = [m.me, m.friend], silent = both.find(p => !ratings(p).length), flat = both.find(p => new Set(ratings(p)).size === 1);
   if (silent) return `${silent.name} hasn't rated any films in this diary, so there is nothing to score.`;
-  if (m.c.flat) return `${flat ? `${flat.name} gives every film the same stars` : "One of them rated these films exactly their own average"}, so 50% only means we can't tell.`;
+  if (m.c.flat) return `${flat ? `${flat.name} gives every film the same stars` : "One of them rated these films exactly their own average"}, so we can't tell how alike they are.`;
   if (rows(m.c).length) return null;
   if (m.c.overlap) return "Same stars for every film both rated: none loved, none hated.";
   if (m.seenBoth) return "Some films in common, but none that both of them rated.";

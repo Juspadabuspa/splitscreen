@@ -2,6 +2,9 @@
 // Letterboxd's terms forbid scraping, so a web page must never be fetched, not even by following a redirect.
 
 export interface Env {
+  ASSETS: Fetcher;      // the built page
+  VISITORS: RateLimit;  // how many new diaries one visitor may ask for
+  PREVIEWS: RateLimit;  // how many new diaries all link previews together may ask for
   FEED_ORIGIN?: string; // for tests on your own PC with made-up feeds; never set on the live site
 }
 
@@ -12,12 +15,14 @@ const TIMEOUT = 8_000;
 // again and again doesn't reach Letterboxd again and again.
 const KEEP = { ok: 1800, missing: 600, failed: 60 };
 
-// status: 200 with the feed, 404 no such public diary, 502 Letterboxd failed (upstream says how: an HTTP code or a word).
-export async function readFeed(name: string, env: Env, ctx: ExecutionContext): Promise<Response> {
+// status: 200 with the feed, 404 no such public diary, 502 Letterboxd failed (upstream says how: an HTTP code or a word),
+// 429 whoever asks has had enough new diaries for now. A diary we still have a copy of is never refused.
+export async function readFeed(name: string, env: Env, ctx: ExecutionContext, limit: RateLimit, who: string): Promise<Response> {
   const user = name.toLowerCase(), cache = caches.default;
   const key = new Request(`${LETTERBOXD}/${user}/rss/`);
   const hit = await cache.match(key);
   if (hit) return hit;
+  if (!(await limit.limit({ key: who })).success) return new Response(null, { status: 429, headers: { "Retry-After": "60", "Cache-Control": "no-store", "X-Upstream-Status": "busy" } });
 
   const { status, xml, upstream } = await fetchFeed(user, env.FEED_ORIGIN ?? LETTERBOXD);
   const keep = status === 200 ? KEEP.ok : status === 404 ? KEEP.missing : KEEP.failed;
@@ -30,9 +35,10 @@ export async function readFeed(name: string, env: Env, ctx: ExecutionContext): P
 
 async function fetchFeed(user: string, origin: string): Promise<{ status: 200 | 404 | 502; xml: string; upstream: string }> {
   const failed = (upstream: string) => ({ status: 502 as const, xml: "", upstream });
+  const signal = AbortSignal.timeout(TIMEOUT); // for both tries together: Discord and WhatsApp give up on a preview after 10 seconds
   try {
     for (let hop = 0; hop < 2; hop++) {
-      const up = await fetch(`${origin}/${user}/rss/`, { headers: { "User-Agent": UA }, redirect: "manual", signal: AbortSignal.timeout(TIMEOUT) });
+      const up = await fetch(`${origin}/${user}/rss/`, { headers: { "User-Agent": UA }, redirect: "manual", signal });
       if (up.status === 404) return { status: 404, xml: "", upstream: "404" };
       if (up.status >= 300 && up.status < 400) {
         // A renamed account may point at its new feed. Any other redirect leads to a web page, so stop there.

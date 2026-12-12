@@ -29,7 +29,7 @@ describe("the results page", () => {
     const me = person("demo_ana", film("A", 5), film("B", 1), film("C", 3)), flat = person("demo_flat", film("A", 3.5), film("B", 3.5), film("C", 3.5));
     const opposite = person("demo_dee", film("A", 1), film("B", 5), film("C", 3));
     const t = text(page(me, [flat, opposite], "demo_dee"));
-    expect(t).toContain("demo_flat gives every film the same stars, so 50% only means we can't tell.");
+    expect(t).toContain("demo_flat gives every film the same stars, so we can't tell how alike they are.");
     expect(t).toContain("You guessed demo_dee. You were right.");
   });
 
@@ -63,6 +63,14 @@ describe("the results page", () => {
     const films = [film("A", 5), film("B", 1), film("C", 3)], me = person("demo_ana", ...films), ben = person("demo_ben", ...films), cleo = person("demo_cleo", ...films);
     expect(text(page(me, [ben, cleo]))).toContain("Best match without demo_ana: demo_ben × demo_cleo at");
     expect(text(page(me, [ben, person("demo_dee", film("A", 1), film("B", 5), film("C", 3))]))).not.toContain("Best match without");
+  });
+
+  test("every match can be shared on its own, and a group as a whole", () => {
+    const me = person("demo_ana", film("A", 5)), ben = person("demo_ben", film("A", 4)), eli = person("demo_eli", film("Z", 5));
+    const buttons = (html: string) => [...html.matchAll(/<button [^>]*class="copy"(?: data-friend="(\w+)")?[^>]*>([^<]+)/g)].map(m => `${m[2]}: ${m[1] ?? "everyone"}`);
+    expect(buttons(page(me, [ben]))).toEqual(["Copy link: demo_ben"]);
+    expect(buttons(page(me, [ben, eli]))).toEqual(["Copy link: demo_ben", "Copy link: demo_eli", "Copy link to all of this: everyone"]);
+    expect(buttons(page(me, []))).toEqual([]);
   });
 
   test("a link stuffed with junk names can't fill the page", () => {

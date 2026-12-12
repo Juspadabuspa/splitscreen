@@ -1,7 +1,8 @@
 // The page: your username + friends' usernames → one Venn per friend, ranked, plus the best-matched pair in the group.
 // This file does the browser work (form, network, clipboard, focus). view.ts decides what is shown.
 import { cleanUsername, parseRSS, validUsername } from "./lib/letterboxd";
-import { compare, leaders, scored, titlesOf, type Match, type Person } from "./lib/match";
+import { linkTo, readLink } from "./lib/link";
+import { compare, leaders, ranked, scored, titlesOf, type Match, type Person } from "./lib/match";
 import { guessHtml, resultsHtml, skippedText, type Skipped } from "./view";
 import { shareCard } from "./card";
 
@@ -17,8 +18,9 @@ async function load(name: string): Promise<Person & { error?: string }> {
   try {
     const res = await fetch(`${API}/api/rss/${name.toLowerCase()}`, { signal: AbortSignal.timeout(TIMEOUT) });
     if (res.status === 404) return fail("no public diary under that name");
+    if (res.status === 429) return fail("too many new diaries at once, try again in a minute");
     if (!res.ok) return fail(`Letterboxd didn't answer [${res.headers.get("X-Upstream-Status") ?? res.status}], try again in a minute`);
-    const films = parseRSS(await res.text());
+    const films = parseRSS(await res.text(), false);
     return films.length ? { name, films } : fail("no films in that diary yet");
   } catch (e) {
     return fail(e instanceof DOMException && e.name === "TimeoutError" ? "took too long to answer" : "couldn't read that diary");
@@ -47,32 +49,39 @@ function show(box: HTMLElement, html: string) {
   box.scrollIntoView({ block: "start" });
 }
 
+// Says on the button how it went. Its aria-label goes: a screen reader would keep reading that instead.
+function tell(btn: HTMLButtonElement, text: string) {
+  btn.textContent = text;
+  btn.removeAttribute("aria-label");
+}
+
 function render(me: Person, matches: Match[], skipped: Skipped[], guess: string | null) {
   const out = $("results");
   show(out, resultsHtml(me, matches, skipped, guess));
   const first = leaders(matches), title = titlesOf([me, ...matches.map(m => m.friend)]);
   const wrong = guess && !first.some(m => m.friend.name === guess) ? guess : null;
 
-  out.querySelector<HTMLButtonElement>("#share")?.addEventListener("click", async e => {
-    const btn = e.currentTarget as HTMLButtonElement;
+  // Each match has its own link, so X, WhatsApp and Discord can show that match. The last button copies all of them.
+  out.querySelectorAll<HTMLButtonElement>("button.copy").forEach(btn => btn.addEventListener("click", async () => {
+    const value = btn.dataset.friend ? new URL(linkTo(me.name, [btn.dataset.friend]), location.origin).href : location.href;
     try {
-      await navigator.clipboard.writeText(location.href);
-      btn.textContent = "Copied";
+      await navigator.clipboard.writeText(value);
+      tell(btn, "Copied");
     } catch { // refused, or an old browser: show the link so it can be copied by hand
-      const box = Object.assign(document.createElement("input"), { value: location.href, readOnly: true, className: "link" });
+      const box = Object.assign(document.createElement("input"), { value, readOnly: true, className: "link" });
       box.setAttribute("aria-label", "Link to this comparison");
       btn.replaceWith(box);
       box.select();
     }
-  });
+  }));
 
   out.querySelectorAll<HTMLButtonElement>("button.save").forEach(btn => btn.addEventListener("click", async () => {
     const m = matches.find(x => x.friend.name === btn.dataset.friend)!;
     try {
       const did = await shareCard(m, title, first.includes(m) ? wrong : null);
-      if (did !== "cancelled") btn.textContent = did === "shared" ? "Shared" : "Saved. Post it with \"QT with yours\"";
+      if (did !== "cancelled") tell(btn, did === "shared" ? "Shared" : "Saved. Post it with \"QT with yours\"");
     } catch {
-      btn.textContent = "Couldn't make the image";
+      tell(btn, "Couldn't make the image");
     }
   }));
 }
@@ -101,7 +110,7 @@ async function run(meText: string, friendsText: string) {
   if (!names.length) { say(skipped.length ? `Nobody to compare yet. Skipped: ${skippedText(skipped)}.` : "Add at least one friend's username."); $("friends").focus(); return; }
 
   $<HTMLInputElement>("me").value = me;
-  history.replaceState(null, "", `?u=${me}&f=${names.join(",")}`);
+  history.replaceState(null, "", linkTo(me, names));
   say(`Reading ${names.length + 1} diaries…`);
   const [mine, ...friends] = await Promise.all([me, ...names].map(load));
   if (turn !== latest) return;
@@ -110,9 +119,11 @@ async function run(meText: string, friendsText: string) {
   for (const f of friends) if (f.error) skipped.push({ name: f.name, why: f.error });
   const matches = friends.filter(f => !f.error).map(f => compare(mine!, f));
   say(matches.length ? "" : "None of those friends have a public diary we could read.");
-  const options = scored(matches);
-  const guess = options.length >= 2 ? await askGuess(me, options.map(m => m.friend.name)) : null;
+  const options = scored(matches).map(m => m.friend.name).sort(); // by name: the link has the best match first
+  const guess = options.length >= 2 ? await askGuess(me, options) : null;
   if (turn !== latest) return;
+  const order = ranked(matches).map(m => m.friend.name);
+  history.replaceState(null, "", linkTo(me, [...order, ...names.filter(n => !order.includes(n))]));
   render(mine!, matches, skipped, guess);
 }
 
@@ -121,10 +132,11 @@ $("form").addEventListener("submit", e => {
   void run($<HTMLInputElement>("me").value, $<HTMLTextAreaElement>("friends").value);
 });
 
-// Shared links: ?u=me&f=a,b,c fills the form and runs it.
+// A shared link fills the form and runs it. ?u=me&f=a,b is how links looked before 12 Dec 2026; they keep working.
 const q = new URLSearchParams(location.search);
-if (q.get("u")) {
-  $<HTMLInputElement>("me").value = q.get("u")!;
-  $<HTMLTextAreaElement>("friends").value = (q.get("f") ?? "").split(",").join(" ");
-  void run(q.get("u")!, q.get("f") ?? "");
-}
+const link = readLink(location.pathname) ?? (q.get("u") ? { me: q.get("u")!, friends: (q.get("f") ?? "").split(",") } : null);
+if (link) {
+  $<HTMLInputElement>("me").value = link.me;
+  $<HTMLTextAreaElement>("friends").value = link.friends.join(" ");
+  void run(link.me, link.friends.join(" "));
+} else if (location.pathname !== "/") $("status").textContent = "There's nothing at that address. Type two names to compare them.";

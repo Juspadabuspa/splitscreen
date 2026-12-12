@@ -34,7 +34,7 @@ function cardHtml(m: Match, rank: number, alone: boolean, title: (key: string) =
     <div class="duel">${vennHtml(m)}${c.score == null ? "" : `<p class="score" data-conf="${c.confidence}">${c.score}<small>%</small></p>`}</div>
     <p class="meta">${films(m.seenBoth)} in both diaries · ${c.overlap} rated by both · ${confidenceWords(c)}</p>
     <ul>${lines.join("")}</ul>
-    ${c.score == null ? "" : `<button type="button" class="save" data-friend="${them}" aria-label="Save share image, ${me} × ${them}">Save share image</button>`}
+    <p class="acts">${c.score == null ? "" : `<button type="button" class="save" data-friend="${them}" aria-label="Save share image, ${me} × ${them}">Save share image</button>`}<button type="button" class="copy" data-friend="${them}" aria-label="Copy link, ${me} × ${them}">Copy link</button></p>
   </article>`;
 }
 
@@ -70,7 +70,8 @@ export function resultsHtml(me: Person, matches: Match[], skipped: Skipped[], gu
     guess && first.length ? `<p class="reveal">${revealHtml(guess, first)}</p>` : "",
     ...ranked(matches).map((m, i) => cardHtml(m, i + 1, matches.length === 1, title)),
     groupHtml(me, friends, title),
+    matches.length > 1 ? `<p class="acts"><button type="button" class="copy">Copy link to all of this</button></p>` : "",
     skipped.length ? `<p class="warn">Skipped: ${esc(skippedText(skipped))}.</p>` : "",
-    matches.length ? `<p class="fine">50% is roughly what we'd expect from two strangers. Scores use each person's last ~50 diary entries, allow for how harshly each of you rates, and stay close to 50% when you share few films, because a handful can mislead. <button id="share" type="button">Copy link to this</button></p>` : "",
+    matches.length ? `<p class="fine">50% is roughly what we'd expect from two strangers. Scores use each person's last ~50 diary entries, allow for how harshly each of you rates, and stay close to 50% when you share few films, because a handful can mislead.</p>` : "",
   ].join("");
 }

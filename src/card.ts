@@ -1,4 +1,5 @@
 // The share card: a 1200×675 PNG (X shows 16:9 images full width), drawn on a canvas in the browser. Nothing is uploaded.
+import { linkTo, previewOf } from "./lib/link";
 import { confidenceWords, films, rows, stars, venn, type Match } from "./lib/match";
 
 const W = 1200, H = 675, EDGE = 64;
@@ -83,7 +84,7 @@ export async function shareCard(m: Match, title: (key: string) => string, guess:
   const nav = navigator as Navigator & { canShare?: (data: ShareData) => boolean };
   if (nav.canShare?.({ files: [file] }) && matchMedia("(pointer: coarse)").matches) {
     try {
-      await navigator.share({ files: [file], text: `${me} × ${them}: ${m.c.score}% film taste overlap. QT with yours`, url: location.href });
+      await navigator.share({ files: [file], text: `${previewOf(m).title}. QT with yours`, url: new URL(linkTo(me, [them]), location.origin).href });
       return "shared";
     } catch (e) {
       if (e instanceof DOMException && e.name === "AbortError") return "cancelled"; // they closed the sheet: do nothing

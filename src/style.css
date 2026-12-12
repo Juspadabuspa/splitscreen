@@ -48,8 +48,8 @@ button:hover { filter: brightness(1.1); }
 .group .n { color: var(--dim); font-size: 0.85rem; }
 .warn { color: var(--b); }
 .fine { color: var(--dim); font-size: 0.85rem; }
-.fine button { margin-left: 8px; padding: 6px 12px; font-size: 0.85rem; }
-.fine .link { margin-top: 8px; }
+.link { margin-top: 8px; }
 footer { max-width: 760px; margin: 0 auto; padding: 16px 20px 40px; color: var(--dim); font-size: 0.8rem; }
 footer a { color: var(--dim); }
-.card .save { margin-top: 12px; }
+.acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.acts .copy { background: var(--line); color: var(--ink); }
