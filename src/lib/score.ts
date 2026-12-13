@@ -1,16 +1,18 @@
-// The compatibility score. tests/score.test.ts says what "right" means.
+// The compatibility score. tests/score.test.ts says what "right" means; tests/score.trust.test.ts measures how often it
+// ranks made-up people wrongly (npm run trust prints the table).
 //
 // The research behind each step (full citations in the plan / README):
 //  - centre each person on their own mean rating, so a harsh rater and a generous one can still match
 //    (Koren, Bell & Volinsky 2009)
-//  - shrink towards 50 when the overlap is small; 50 means "no information" (Herlocker et al. 1999, 2002:
+//  - 50 is what two strangers get. They agree a bit too, because good films please most people (STRANGERS below)
+//  - shrink towards 50 when the overlap is small, because a few films can mislead (Herlocker et al. 1999, 2002:
 //    significance weighting; SHRINK_AT below is our own constant, tested, not theirs)
 //  - a shared rare film says more than a shared blockbuster (popularity bias: Abdollahpouri et al. 2019)
 //  - shared dislikes count, and get named (Bosson et al. 2006)
 //  - every number is explained by named films (Zhang & Chen 2018)
 
 export interface Rated {
-  key: string;             // keyOf(title, year)
+  key: string;             // the same for both people when it's the same film
   rating: number | null;   // 0.5–5; null = watched but unrated
   liked?: boolean;
   popularity?: number;     // TMDB popularity; higher = more mainstream. Missing = treat as average.
@@ -19,15 +21,20 @@ export interface Rated {
 export type Confidence = "none" | "low" | "medium" | "high";
 
 export interface Compatibility {
-  score: number | null;     // 0–100; 50 = no signal; null only when nothing is shared at all
-  confidence: Confidence;   // from the number of films you've both rated
+  score: number | null;     // 0–100; 50 = like two strangers, or no signal; null only when nothing is shared at all
+  confidence: Confidence;   // from the number of films you've both rated; low when one of you gives them all the same stars
   overlap: number;          // films both have rated
-  lovedTogether: string[];  // keys both rated ≥ 4 (or liked)
-  hatedTogether: string[];  // keys both rated ≤ 2
-  biggestFight: { key: string; a: number; b: number } | null; // the largest rating gap on a shared film
+  flat: boolean;            // one of you gave every shared film your usual stars, so there is no signal and the score is 50
+  lovedTogether: string[];  // keys both rated ≥ 4, the most loved first. A heart isn't enough: people heart 3-star films
+  hatedTogether: string[];  // keys both rated ≤ 2 without a heart, the most hated first
+  biggestFight: { key: string; a: number; b: number } | null; // the largest rating gap on a film you didn't both love or hate
 }
 
 const SHRINK_AT = 10;          // full trust from 10 shared rated films; fewer → pulled towards 50
+// How alike two strangers' ratings are (a correlation; 1 = identical). Our estimate from made-up raters, not a measured
+// number: replace it when there are enough real pairs. With 0 here, as it used to be, strangers average 60 and a close
+// friend with 3 shared films loses to a stranger with 10 more often than not.
+const STRANGERS = 0.2;
 const DEFAULT_POPULARITY = 50; // a film with no TMDB popularity counts as average
 
 // One rated entry per film. A diary can log the same film twice (rewatches); the feed is newest first, so the
@@ -52,7 +59,7 @@ export function compatibility(a: Rated[], b: Rated[]): Compatibility {
   });
   const overlap = pairs.length;
   if (overlap === 0) {
-    return { score: null, confidence: "none", overlap, lovedTogether: [], hatedTogether: [], biggestFight: null };
+    return { score: null, confidence: "none", overlap, flat: false, lovedTogether: [], hatedTogether: [], biggestFight: null };
   }
 
   // Centre on each person's mean over everything they rated, not just the shared films.
@@ -66,19 +73,23 @@ export function compatibility(a: Rated[], b: Rated[]): Compatibility {
     sxy += w * dx * dy; sxx += w * dx * dx; syy += w * dy * dy;
   }
   const denom = Math.sqrt(sxx * syy);
-  const r = denom === 0 ? 0 : Math.max(-1, Math.min(1, sxy / denom)); // a flat rater gives no signal, not NaN
+  const flat = denom < 1e-9; // a flat rater gives no signal, not NaN
+  const r = flat ? STRANGERS : Math.max(-1, Math.min(1, sxy / denom));
 
-  const shrunk = r * Math.min(overlap, SHRINK_AT) / SHRINK_AT;
-  const score = Math.round(50 + 50 * shrunk);
-  const confidence: Confidence = overlap < 5 ? "low" : overlap < 15 ? "medium" : "high";
+  const trust = Math.min(overlap, SHRINK_AT) / SHRINK_AT;
+  const beyond = r >= STRANGERS ? (r - STRANGERS) / (1 - STRANGERS) : (r - STRANGERS) / (1 + STRANGERS); // -1 to 1
+  const score = Math.round(50 + 50 * trust * beyond);
+  const confidence: Confidence = flat || overlap < 5 ? "low" : overlap < 15 ? "medium" : "high";
 
-  const lovedTogether = pairs.filter(p => (p.x >= 4 || p.likedA) && (p.y >= 4 || p.likedB)).map(p => p.key);
-  const hatedTogether = pairs.filter(p => p.x <= 2 && p.y <= 2).map(p => p.key);
-  let biggestFight: Compatibility["biggestFight"] = null;
-  for (const p of pairs) {
-    const gap = Math.abs(p.x - p.y);
-    if (gap > 0 && (!biggestFight || gap > Math.abs(biggestFight.a - biggestFight.b))) biggestFight = { key: p.key, a: p.x, b: p.y };
-  }
+  const hearts = (p: typeof pairs[number]) => Number(p.likedA) + Number(p.likedB);
+  const loved = pairs.filter(p => p.x >= 4 && p.y >= 4).sort((p, q) => q.x + q.y - p.x - p.y || hearts(q) - hearts(p));
+  const hated = pairs.filter(p => p.x <= 2 && p.y <= 2 && !hearts(p)).sort((p, q) => p.x + p.y - q.x - q.y);
+  const gap = (p: typeof pairs[number]) => Math.abs(p.x - p.y);
+  const fight = pairs.filter(p => gap(p) > 0 && !loved.includes(p) && !hated.includes(p)).sort((p, q) => gap(q) - gap(p))[0];
 
-  return { score, confidence, overlap, lovedTogether, hatedTogether, biggestFight };
+  return {
+    score, confidence, overlap, flat,
+    lovedTogether: loved.map(p => p.key), hatedTogether: hated.map(p => p.key),
+    biggestFight: fight ? { key: fight.key, a: fight.x, b: fight.y } : null,
+  };
 }

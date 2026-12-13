@@ -1,29 +1,25 @@
-// API Worker. GET /api/rss/<username> → that user's public Letterboxd RSS feed, with CORS and a 30-minute cache.
-// It relays one public feed per request, the way any RSS reader does, and stores nothing. No HTML pages are ever
-// fetched: Letterboxd's terms forbid scraping, and the feed is what they publish for readers.
-// Ported from ReelRecall's proxy/worker.js.
+// The Worker. Everything that isn't a file, and isn't a browser opening a page, ends up here:
+//   GET /api/rss/<username>       that user's public Letterboxd RSS feed, for the page on this same address. Other sites can't
+//                                 call it from a browser (no CORS header): it is a helper for this page, not a feed service.
+//   GET /match/<person>/<friend>  what X, WhatsApp and Discord are told about a shared link to a result,
+//   GET /with/<person>            and about somebody's own link
+import { readFeed, type Env } from "./feed";
+import { preview } from "./preview";
 
 const USER = /^\/api\/rss\/([A-Za-z0-9_]{2,40})\/?$/;
-const UA = "splitscreen/0.0 (RSS reader; one fetch per user per 30 min)";
+
+// The feed holds strangers' text. These stop a browser from ever treating it as one of our own pages.
+const SAFE = { "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "default-src 'none'; sandbox" };
 
 export default {
-  async fetch(req: Request, _env: unknown, ctx: ExecutionContext): Promise<Response> {
-    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET" };
-    const m = new URL(req.url).pathname.match(USER);
-    if (req.method !== "GET" || !m) return new Response("Not found", { status: 404, headers: cors });
-
-    const key = new Request(`https://letterboxd.com/${m[1]}/rss/`);
-    const cache = caches.default;
-    let res = await cache.match(key);
-    if (!res) {
-      const up = await fetch(key, { headers: { "User-Agent": UA } });
-      // Pass the upstream status through in a header: Phase 0's kill test needs to see a 403 if Letterboxd refuses us.
-      if (!up.ok) return new Response("", { status: up.status === 404 ? 404 : 502, headers: { ...cors, "X-Upstream-Status": String(up.status) } });
-      res = new Response(up.body, { headers: { "Content-Type": "application/rss+xml; charset=utf-8", "Cache-Control": "public, max-age=1800" } });
-      ctx.waitUntil(cache.put(key, res.clone()));
-    }
-    const out = new Response(res.body, res);
-    for (const [k, v] of Object.entries(cors)) out.headers.set(k, v);
+  async fetch(req, env, ctx): Promise<Response> {
+    const { pathname } = new URL(req.url), m = pathname.match(USER), shared = /^\/(match|with)(\/|$)/i.test(pathname);
+    if (!m && !shared) return new Response("Not found", { status: 404, headers: SAFE });
+    if (req.method !== "GET" && req.method !== "HEAD") return new Response("Only GET", { status: 405, headers: { ...SAFE, Allow: "GET, HEAD" } });
+    if (!m) return preview(req, env, ctx);
+    const feed = await readFeed(m[1]!, req, env, ctx);
+    const out = new Response(req.method === "HEAD" ? null : feed.body, feed);
+    for (const [k, v] of Object.entries(SAFE)) out.headers.set(k, v);
     return out;
   },
-} satisfies ExportedHandler;
+} satisfies ExportedHandler<Env>;
