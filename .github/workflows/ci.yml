@@ -16,7 +16,5 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      # The score spec (tests/score.test.ts) stays red until Jasper writes compatibility().
-      # When it's green locally, change this line to plain `npm test`.
-      - run: npx vitest run tests/letterboxd.test.ts
+      - run: npm test
+      - run: npm run build # typecheck, then the page itself
